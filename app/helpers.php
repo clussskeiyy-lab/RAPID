@@ -18,16 +18,17 @@ if (!function_exists('romawi')) {
 if (!function_exists('sekolah')) {
     function sekolah() {
         $s = (array)DB::table('sekolah')->where('id', sid())->first();
-        if (session('akun_id') && !request()->attributes->has('arsip_periode')) {
+        if (session('akun_id') && !request()->attributes->get('arsip_baca')) {
             $pusat = DB::connection('pusat')->table('akun as a')->join('sekolah_pusat as s', 's.id', '=', 'a.sekolah_pusat_id')
                 ->where('a.id', session('akun_id'))->value('s.profil_bersama');
             $s = array_replace($s, json_decode($pusat ?? '{}', true) ?: []);
         }
-        if ($periode = request()->attributes->get('arsip_periode')) {
-            [$s['tahun'], $label] = explode(' · ', $periode, 2);
-            $s['semester'] = $label === 'Genap' ? 2 : 1;
-        }
         $k = (array)DB::table('kelas')->where('sekolah_id', sid())->where('tingkat', kls())->first();
+        if ($periode = request()->attributes->get('periode_rapor')) {
+            [$tahun, $semester] = array_pad(explode(' · ', $periode, 2), 2, 'Ganjil');
+            $s['tahun'] = $tahun;
+            $s['semester'] = $semester === 'Genap' ? 2 : 1;
+        }
         $s['tingkat']  = kls();
         $s['rombel']   = $k['rombel'] ?? '';
         $s['kelas']    = trim(romawi(kls()) . ' ' . $s['rombel']);
@@ -43,7 +44,7 @@ if (!function_exists('rata')) {
     function rata($a) { return count($a) ? array_sum($a) / count($a) : null; }
 }
 
-// Rumus rapor sistem terbaru (lembar KKM Excel): NA = (bF*F + bS*S + bAS*AS) / jumlah bobot komponen dengan rata-rata positif.
+// Rumus rapor sistem terbaru (lembar KKM Excel): NA = (bF*F + bS*S + bAS*AS) / jumlah bobot komponen dengan rata-rata terisi, termasuk nol.
 // Bobot bawaan 1 : 1 : 1 dan bisa diubah di halaman Mapel & KKTP.
 // Capaian tertinggi/terendah diambil dari nilai FORMATIF saja.
 // TP agama hanya dihitung untuk siswa yang beragama sama dengan TP tersebut.
@@ -129,11 +130,12 @@ if (!function_exists('mapelKelas')) {
 }
 // Rekap nilai seluruh siswa + peringkat (dipakai leger, sertifikat, dan catatan otomatis rapor).
 if (!function_exists('rekapKelas')) {
-    function rekapKelas($hanyaAktif = false) {
+    function rekapKelas(bool $termasukArsip = false, bool $hanyaAktif = false) {
         $mapel = mapelKelas();
         $rows = [];
         $q = DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls());
         if ($hanyaAktif) $q->where('status_siswa','aktif');
+        elseif (!$termasukArsip) $q->whereIn('status_siswa', ['aktif','lulus']);
         $siswa = arr($q->orderBy('nama')->get());
         $hasil = \App\Services\RekapNilai::muat($siswa, $mapel)['hasil'];
         foreach ($siswa as $s) {
@@ -143,7 +145,7 @@ if (!function_exists('rekapKelas')) {
                 $na[] = $v;
                 if ($v !== null) { $total += $v; $n++; }
             }
-            $rows[] = ['id' => $s['id'], 'nama' => $s['nama'], 'nis' => $s['nis'], 'nisn' => $s['nisn'], 'status_siswa' => $s['status_siswa'], 'na' => $na, 'total' => $total, 'rata' => $n ? $total / $n : null, 'n' => $n];
+            $rows[] = ['id' => $s['id'], 'nama' => $s['nama'], 'na' => $na, 'total' => $total, 'rata' => $n ? $total / $n : null, 'n' => $n];
         }
         $urut = array_column($rows, 'total'); rsort($urut);
         foreach ($rows as &$r) $r['rank'] = $r['n'] ? array_search($r['total'], $urut) + 1 : null;
@@ -220,8 +222,7 @@ if (!function_exists('modeLihat')) {
 if (!function_exists('opsiRapor')) {
 function opsiRapor(array $sk): array
 {
-    $opsi = json_decode($sk['opsi_rapor'] ?? '{}', true);
-    if (!is_array($opsi)) $opsi = [];
+    $opsi = json_decode($sk['opsi_rapor'] ?? '{}', true) ?: [];
     return $opsi + ['panggilan' => true, 'kktp' => false, 'projek' => true, 'batas' => [88, 74, 60]];
 }
 }

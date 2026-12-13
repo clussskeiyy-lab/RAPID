@@ -10,6 +10,16 @@ class PilihSekolah
 {
     public function handle(Request $request, Closure $next)
     {
+        // Serialisasi perubahan lintas database agar finalisasi/pergantian periode tidak berlomba dengan penyimpanan nilai.
+        if (!$request->isMethod('GET') && !$request->isMethod('HEAD')) {
+            $file=fopen(storage_path('framework/rapid-write.lock'),'c');
+            abort_unless($file && flock($file,LOCK_EX),503,'Sistem sedang sibuk.');
+            try { return $this->proses($request,$next); } finally { flock($file,LOCK_UN);fclose($file); }
+        }
+        return $this->proses($request,$next);
+    }
+    private function proses(Request $request, Closure $next)
+    {
         if (!session()->has('akun_id') || !session()->has('sekolah_id') || !session()->has('kelas')) {
             if ($request->is('/') && $request->isMethod('GET')) return response()->view('beranda-publik');
             return redirect('/masuk');

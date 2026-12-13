@@ -1,0 +1,11 @@
+@extends('layout')
+@section('title','Master siswa & alumni | RAPID')
+@section('content')
+@if($tanpaNis || $tanpaNisn)<div class="notice">Pada hasil pencarian ini: {{ $tanpaNis }} siswa aktif belum memiliki NIS dan {{ $tanpaNisn }} belum memiliki NISN. Lengkapi sesuai data resmi sekolah melalui Identitas Siswa. Periksa penempatan rombel; data tidak dipindahkan otomatis.</div>@endif
+<header class="page-heading"><div><h1>Master siswa & alumni</h1><p>Direktori seluruh sekolah, termasuk akun wali yang dinonaktifkan dan riwayat semester. Identitas asli tetap berada pada arsip masing-masing periode.</p></div></header>
+<form method="get" class="toolbar"><input name="q" value="{{ $q }}" placeholder="Cari nama / NIS / NISN"><select name="status">@foreach(['semua'=>'Semua','aktif'=>'Aktif','nonaktif'=>'Tidak aktif / mutasi','lulus'=>'Alumni','riwayat'=>'Riwayat lama'] as $k=>$v)<option value="{{ $k }}" @selected($filter===$k)>{{ $v }}</option>@endforeach</select><button class="button button-primary">Cari</button></form>
+<p>{{ count($profil) }} profil ditemukan. Riwayat lama tanpa ID RAPID ditampilkan terpisah bila identitasnya belum dapat dipastikan.</p>
+<div class="table-wrap"><table><thead><tr><th>Nama / nomor siswa</th><th>Rombel terakhir</th><th>Status</th><th>Riwayat rapor</th></tr></thead><tbody>
+@foreach($profil as $p)<tr><td><strong>{{ $p['s']['nama'] }}</strong><br><small>NIS {{ $p['s']['nis'] ?: '—' }} · NISN {{ $p['s']['nisn'] ?: '—' }}</small></td><td>{{ $p['s']['kelas'] }}{{ $p['s']['rombel'] }} · {{ $p['s']['wali_nama'] }}</td><td>{{ ['aktif'=>'Aktif','nonaktif'=>'Tidak aktif','lulus'=>'Lulus / alumni','riwayat'=>'Riwayat lama'][$p['status']] ?? $p['status'] }}</td><td><details><summary>{{ count($p['riwayat']) }} periode</summary>@foreach($p['riwayat'] as $h)<p>{{ $h['periode'] }} · Kelas {{ $h['kelas'] }}{{ $h['rombel'] }} <a class="text-link" href="{{ url('/operator/arsip-siswa/cetak').'?'.http_build_query(['wali'=>$h['wali'],'kelas'=>$h['kelas'],'periode'=>$h['periode'],'siswa'=>[$h['id']]]) }}">Rapor</a> · <a class="text-link" href="{{ url('/operator/arsip-siswa/cetak').'?'.http_build_query(['wali'=>$h['wali'],'kelas'=>$h['kelas'],'periode'=>$h['periode'],'siswa'=>[$h['id']],'cover'=>1]) }}">Cover</a></p>@endforeach</details></td></tr>@endforeach
+</tbody></table></div>
+@endsection

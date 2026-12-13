@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#082752">
     <title>Masuk | RAPID</title>
     <link rel="icon" href="{{ asset('img/favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/style.css') . '?tema=biru2' }}">
-    <link rel="stylesheet" href="{{ asset('css/workbook.css') . '?tema=biru2' }}">
+    <link rel="stylesheet" href="{{ asset('css/base.css') }}?v=opt1">
     <script>try{if(localStorage.getItem('rapid-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
     <link rel="stylesheet" href="{{ asset('css/rombel-sandi.css') }}?v=1">
     <script defer src="{{ asset('js/sandi-toggle.js') }}?v=1"></script>
-    <link rel="stylesheet" href="{{ asset('css/morph.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/morph.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/masuk-baru.css') }}?v=1">
     <script defer src="{{ asset('js/morph.js') }}?v=3"></script>
     @if (!$errors->any())
     <script>try{if(sessionStorage.getItem('rapid-morph')==='enter'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('rapid-morph-pending');}catch(e){}</script>
@@ -112,7 +112,7 @@
         radios.forEach((r) => r.addEventListener('change', sync));
         sync();
     });
-    f.addEventListener('submit', () => { tombol.disabled = true; setTimeout(() => { tombol.disabled = false; }, 4000); });
+    f.addEventListener('submit', () => { try { sessionStorage.removeItem('rapid-awal'); } catch (e) {} tombol.disabled = true; setTimeout(() => { tombol.disabled = false; }, 4000); });
 })();
 </script>
 </body>

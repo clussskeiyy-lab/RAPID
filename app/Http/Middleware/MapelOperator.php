@@ -15,6 +15,7 @@ class MapelOperator
         abort_unless($wali, 404);
         $kelas = (int)$r->route('kelas');
         Penugasan::bukaKelas($wali->id, $kelas);
+        if (!$r->isMethod('GET')) { \App\Services\AlurRapor::kunci((int)$wali->id,$kelas); Penugasan::kunciMapel((int)$wali->id,$kelas); }
         $r->attributes->set('mapel_url', "/operator/mapel/$wali->id/$kelas");
         $r->attributes->set('wali_mapel', $wali->nama);
         $r->route()->forgetParameter('wali');

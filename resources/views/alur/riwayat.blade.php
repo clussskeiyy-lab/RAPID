@@ -1,0 +1,7 @@
+@extends('layout')
+@section('title','Riwayat perubahan nilai | RAPID')
+@section('content')
+<header class="page-heading"><div><h1>Riwayat perubahan nilai</h1><p>Nilai sebelum dan sesudah penyimpanan manual melalui lembar nilai. Impor Excel masih tercatat sebagai aktivitas umum.</p></div></header>
+<div class="table-wrap"><table><thead><tr><th>Waktu / aktor</th><th>Kelas / periode</th><th>Perubahan</th></tr></thead><tbody>@forelse($data as $r)<tr><td>{{ $r->waktu }}<br>{{ $r->pengubah ?? 'Akun lama' }}</td><td>{{ $r->kelas }} · {{ $r->wali }}<br>{{ $r->periode }}</td><td><details><summary>{{ count(json_decode($r->perubahan,true)??[]) }} perubahan</summary>@foreach(json_decode($r->perubahan,true)??[] as $v)<p>Siswa #{{ $v['siswa_id'] }} · {{ $v['jenis'] }} #{{ $v['tp_id']??$v['mapel_id'] }} @isset($v['slot']) slot {{ $v['slot'] }} @endisset: {{ $v['lama']??'Kosong' }} → {{ $v['baru']??'Kosong' }}</p>@endforeach</details></td></tr>@empty<tr><td colspan="3">Belum ada riwayat perubahan sejak versi ini.</td></tr>@endforelse</tbody></table></div>
+<div class="toolbar">@if($data->previousPageUrl())<a class="button button-secondary" href="{{ $data->previousPageUrl() }}">Sebelumnya</a>@endif <span>Halaman {{ $data->currentPage() }} / {{ $data->lastPage() }}</span>@if($data->nextPageUrl())<a class="button button-secondary" href="{{ $data->nextPageUrl() }}">Berikutnya</a>@endif</div>
+@endsection
