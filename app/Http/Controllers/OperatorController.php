@@ -90,6 +90,9 @@ class OperatorController extends Controller
         $saya = (int)session('akun_id') === (int)$a->id;
         // Operator tidak boleh menurunkan atau menonaktifkan dirinya sendiri.
         $peran = $saya ? AkunService::OPERATOR : $r->peran;
+        if ($a->peran==='Wali Kelas' && $peran!=='Wali Kelas' && (AkunDb::sambung((int)$a->id,'cek_peran')->table('siswa')->exists() || AkunService::pusat()->table('periode_akun')->where('akun_id',$a->id)->exists())) {
+            return back()->withErrors(['peran'=>'Akun ini menyimpan arsip siswa. Nonaktifkan akun tanpa mengubah perannya.']);
+        }
         $data = ['nip'=>$r->nip, 'nama' => trim($r->nama), 'peran' => $peran, 'aktif' => $saya ? 1 : ($r->boolean('aktif') ? 1 : 0), 'updated_at' => now()];
         if ($r->filled('password')) $data['password'] = Hash::make($r->password);
         AkunService::pusat()->transaction(function () use ($a, $data) {
@@ -112,14 +115,10 @@ class OperatorController extends Controller
         $a = $this->milik((int)$id);
         if ((int)$a->id === (int)session('akun_id')) return redirect('/operator')->withErrors(['hapus' => 'Akun operator yang sedang dipakai tidak bisa dihapus.']);
         if ((int)session('kelola_akun_id') === (int)$a->id) session()->forget(['kelola_akun_id', 'kelola_mode', 'asal']);
-        // Arsip semester tidak boleh hilang ketika akun guru dihapus.
-        foreach (array_merge([AkunDb::path((int)$a->id)], glob(database_path('akun/akun-'.(int)$a->id.'-*.sqlite')) ?: [], [database_path('akun/akun-'.(int)$a->id.'.sqlite')]) as $file) {
-            if (!is_file($file)) continue;
-            $cek = new \PDO('sqlite:'.$file);
-            $adaTabel = $cek->query("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='siswa'")->fetchColumn();
-            if ($adaTabel && $cek->query('SELECT count(*) FROM siswa')->fetchColumn() > 0) {
-                return redirect('/operator')->withErrors(['hapus'=>'Akun ini memiliki data siswa atau arsip rapor. Nonaktifkan akun, jangan hapus.']);
-            }
+        if ($a->peran === 'Wali Kelas' && (AkunDb::sambung((int)$a->id,'cek_hapus')->table('siswa')->exists() || AkunService::pusat()->table('periode_akun')->where('akun_id',$a->id)->exists())) {
+            AkunService::pusat()->table('akun')->where('id',$a->id)->update(['aktif'=>0]);
+            Audit::catat('Nonaktifkan akun','Arsip siswa dipertahankan untuk '.$a->username);
+            return redirect('/operator')->with('status','Akun dinonaktifkan; arsip siswa dan nilai tidak dihapus.');
         }
         Audit::catat('Hapus akun', 'Akun ' . $a->username . ' (' . $a->peran . ') beserta seluruh datanya');
         AkunService::hapus((int)$a->id);

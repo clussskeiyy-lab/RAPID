@@ -26,6 +26,8 @@ Route::post('/masuk', [GerbangController::class, 'mulai'])->middleware('throttle
 Route::post('/keluar', [GerbangController::class, 'keluar']);
 
 Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->group(function () {
+    Route::get('/finalisasi', [\App\Http\Controllers\AlurController::class,'index']);
+    Route::post('/finalisasi', [\App\Http\Controllers\AlurController::class,'simpan']);
     Route::get('/sandi', [SandiController::class, 'index']);
     Route::post('/sandi', [SandiController::class, 'simpan'])->middleware('throttle:10,1');
     Route::post('/kelas', [GerbangController::class, 'ganti']);
@@ -33,6 +35,7 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
     Route::get('/profil', [HomeController::class, 'profil']);
     Route::post('/profil', [HomeController::class, 'simpanProfil']);
 
+    Route::post('/profil/media', [HomeController::class, 'simpanMedia'])->middleware(HanyaOperator::class);
     Route::get('/siswa/templat', [\App\Http\Controllers\ImporSiswaController::class, 'templat']);
     Route::post('/siswa/impor', [\App\Http\Controllers\ImporSiswaController::class, 'tinjau']);
     Route::post('/siswa/impor/simpan', [\App\Http\Controllers\ImporSiswaController::class, 'simpan']);
@@ -58,6 +61,14 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
 
     Route::match(['get','post'], '/mengajar/{id}', [PenugasanController::class, 'lembar'])->whereNumber('id');
     Route::middleware(HanyaOperator::class)->group(function () {
+        Route::get('/operator/riwayat-nilai', [\App\Http\Controllers\RiwayatNilaiController::class,'index']);
+        Route::get('/operator/cadangan', [\App\Http\Controllers\CadanganController::class,'index']);
+        Route::post('/operator/cadangan', [\App\Http\Controllers\CadanganController::class,'buat']);
+        Route::get('/operator/cadangan/{file}', [\App\Http\Controllers\CadanganController::class,'unduh']);
+        Route::get('/operator/master-siswa', [\App\Http\Controllers\BukuSekolahController::class,'index']);
+        Route::get('/operator/siklus', [\App\Http\Controllers\SiklusController::class,'index']);
+        Route::post('/operator/siklus', [\App\Http\Controllers\SiklusController::class,'lanjut']);
+        Route::post('/operator/siklus/lulus', [\App\Http\Controllers\SiklusController::class,'lulus']);
         Route::get('/operator/tugas', [PenugasanController::class, 'index']);
         Route::post('/operator/tugas', [PenugasanController::class, 'simpan']);
         Route::post('/operator/mapel', [PenugasanController::class, 'siapkan']);

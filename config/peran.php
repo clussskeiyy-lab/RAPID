@@ -6,18 +6,18 @@
  */
 return [
     'Operator Sekolah' => [
-        'akses' => ['', 'profil', 'operator'],
+        'akses' => ['', 'profil', 'operator', 'finalisasi', 'kurikulum'],
         'menu' => ['', 'operator', 'profil'],
     ],
     'Kepala Sekolah' => [
-        'akses' => ['', 'profil', 'pantau'],
+        'akses' => ['', 'profil', 'pantau', 'finalisasi', 'kurikulum'],
         'menu' => ['', 'profil'],
     ],
     'Wali Kelas' => [
         'akses' => '*',
         'menu' => ['', 'profil', 'siswa', 'nilai', 'catatan', 'mapel', 'projek', 'leger', 'buku-induk', 'grafik', 'soal'],
     ],
-    'Guru Mapel' => ['akses' => ['', 'mengajar'], 'menu' => ['']],
+    'Guru Mapel' => ['akses' => ['', 'mengajar', 'kurikulum', 'soal'], 'menu' => ['', 'soal']],
     // Selalu boleh untuk semua peran.
     'selalu' => ['keluar', 'kelola', 'masuk', 'sandi'],
 ];

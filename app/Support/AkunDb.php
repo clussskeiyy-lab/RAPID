@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AkunDb
 {
-    const VERSI = 4;
+    const VERSI = 7;
 
     public static function path(int $id): string
     {
@@ -35,22 +35,6 @@ class AkunDb
             touch($file);
         }
         config(['database.connections.' . $koneksi => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'foreign_key_constraints' => false]]);
-        DB::purge($koneksi);
-        $c = DB::connection($koneksi);
-        self::naikkan($c);
-        return $c;
-    }
-
-    /** Hanya membuka periode yang terdaftar untuk akun yang sudah diotorisasi. */
-    public static function arsip(int $id, string $periode, string $koneksi = 'arsip'): Connection
-    {
-        $row = DB::connection('pusat')->table('periode_akun')->where('akun_id', $id)->where('periode', $periode)->first();
-        abort_unless($row, 404, 'Periode tidak ditemukan.');
-        $kode = $row->kode;
-        abort_unless($kode === '' || preg_match('/^[a-f0-9]{20}$/D', $kode), 404);
-        $file = database_path('akun/akun-'.$id.($kode ? '-'.$kode : '').'.sqlite');
-        abort_unless(is_file($file), 404, 'Berkas arsip tidak ditemukan.');
-        config(['database.connections.'.$koneksi => ['driver'=>'sqlite','database'=>$file,'prefix'=>'','foreign_key_constraints'=>false]]);
         DB::purge($koneksi);
         $c = DB::connection($koneksi);
         self::naikkan($c);
@@ -92,8 +76,19 @@ class AkunDb
             $c->unprepared('ALTER TABLE mapel ADD COLUMN aktif integer not null default 1');
         }
         if ($v < 4 && !in_array('status_siswa', array_column($c->select('PRAGMA table_info(siswa)'), 'name'))) {
-            $c->unprepared("ALTER TABLE siswa ADD COLUMN status_siswa text NOT NULL DEFAULT 'aktif'");
+            $c->unprepared("ALTER TABLE siswa ADD COLUMN status_siswa TEXT NOT NULL DEFAULT 'aktif'");
         }
+        if ($v < 5 && !in_array('rapid_id', array_column($c->select('PRAGMA table_info(siswa)'), 'name'))) {
+            $c->unprepared('ALTER TABLE siswa ADD COLUMN rapid_id TEXT');
+        }
+        if ($v < 7) {
+            $kolom = array_column($c->select('PRAGMA table_info(sekolah)'), 'name');
+            foreach (['logo_kabupaten', 'logo_sekolah', 'ttd_kepsek'] as $nama) {
+                if (!in_array($nama, $kolom, true)) $c->unprepared('ALTER TABLE sekolah ADD COLUMN '.$nama.' TEXT');
+            }
+        }
+        $c->unprepared("UPDATE siswa SET rapid_id=lower(hex(randomblob(16))) WHERE rapid_id IS NULL OR rapid_id=''");
+        $c->unprepared("CREATE TRIGGER IF NOT EXISTS rapid_id_siswa AFTER INSERT ON siswa WHEN NEW.rapid_id IS NULL OR NEW.rapid_id='' BEGIN UPDATE siswa SET rapid_id=lower(hex(randomblob(16))) WHERE id=NEW.id; END");
         $c->unprepared('PRAGMA user_version = ' . self::VERSI);
     }
 

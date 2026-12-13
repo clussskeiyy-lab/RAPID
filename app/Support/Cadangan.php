@@ -10,14 +10,10 @@ class Cadangan
 
     private static function salin(string $sumber, string $tujuan): void
     {
-        try {
-            $p = new \PDO('sqlite:' . $sumber);
-            $p->exec("VACUUM INTO '" . str_replace("'", "''", $tujuan) . "'");
-            $p = null;
-        } catch (\Throwable $e) {
-            // SQLite lama tanpa VACUUM INTO: salin berkas biasa.
-        }
-        if (!is_file($tujuan)) copy($sumber, $tujuan);
+        $p = new \PDO('sqlite:' . $sumber);
+        $p->exec("VACUUM INTO '" . str_replace("'", "''", $tujuan) . "'");
+        $p = null;
+        if (!is_file($tujuan)) throw new \RuntimeException('Salinan SQLite tidak berhasil dibuat.');
     }
 
     /** Membuat cadangan baru dan memangkas yang lama. Mengembalikan jalur berkas zip. */
