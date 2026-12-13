@@ -1,0 +1,91 @@
+.workspace,.page-content,.hub,.hub .panel-body,.toolbar>*{min-width:0}
+.topbar{flex-wrap:nowrap;gap:12px}
+.ringkas-atas{display:grid;min-width:0;flex:1;gap:3px}
+.ringkas-atas strong,.ringkas-atas small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ringkas-atas small{color:var(--muted)}
+#buka-setelan{flex:none;gap:9px;white-space:nowrap}
+#panel-akun{box-sizing:border-box;position:fixed;inset:0 0 0 auto;margin:0;width:min(385px,100vw);max-width:100vw;height:100%;height:100dvh;max-height:100dvh;overflow:auto;border:0;border-radius:18px 0 0 18px;padding:24px;background:var(--surface,#fff);color:var(--ink,#163151);box-shadow:-10px 0 40px #08275225}
+#panel-akun:not([open]){display:none}
+#panel-akun::backdrop{background:#061a3f66}
+.panel-terbuka{overflow:hidden}
+.kepala-panel,.hub-progress{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.kepala-panel{padding-bottom:15px;border-bottom:1px solid var(--line)}
+.kepala-panel h2{margin:0;font-size:20px}
+#tutup-setelan{font-size:24px;padding:4px 12px}
+.opsi-akun{display:flex;flex-direction:column;gap:14px;padding-top:20px;overflow-wrap:anywhere}
+#panel-akun .school-info strong,#panel-akun .school-info small{white-space:normal}
+#panel-akun .header-context,#panel-akun .kelas-switch{display:grid;gap:7px}
+#panel-akun select,#panel-akun .button,#panel-akun .theme-toggle,#panel-akun .ganti-akun{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;max-width:none;min-height:46px;white-space:normal;height:auto;padding:11px 14px;box-sizing:border-box}
+#panel-akun .theme-toggle span,#panel-akun .ganti-akun span{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#panel-akun .ganti-akun .avatar{display:grid;flex:none;place-items:center}
+#panel-akun .ganti-akun{order:5}
+#panel-akun .opsi-akun>form:not(.kelas-switch){order:6}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px}
+.hub-grid a{display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:47px;line-height:1.45;padding:12px 14px;border-radius:9px;border:1px solid #cfdef1;background:#f4f8ff;color:#174777;font-size:14px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.hub-grid a:after{content:'›';color:#3575bd;font-size:19px;line-height:1}
+.hub-grid a:hover,.hub-grid a:focus-visible{border-color:#3676c4;background:#e4efff;color:#103d79}
+.hub a:focus-visible,#panel-akun :focus-visible,#buka-setelan:focus-visible{outline:3px solid #498ce1;outline-offset:2px}
+.hub h3{font-size:14px;margin:22px 0 10px;line-height:1.5;overflow-wrap:anywhere}
+.hub h3:first-child{margin-top:0}
+.hub .panel-header,.toolbar,.page-heading-actions,.print-actions{flex-wrap:wrap}
+.hub-progress progress{width:min(140px,40vw);accent-color:#2267bb}
+[data-theme=dark] .hub-grid a{background:#152e4a;border-color:#33557e;color:#ecf5ff}
+[data-theme=dark] .hub-grid a:hover{background:#254467}
+#dimensi,#pilihan,#impor-siswa,#pindah{scroll-margin-top:100px}
+#pilihan,#impor-siswa{margin-bottom:16px}
+#impor-siswa input{max-width:100%;width:100%}
+#pilihan .toolbar{gap:9px}
+.fokus-catatan textarea{min-height:85px;width:100%}
+.table-wrap{max-width:100%;overflow-x:auto}
+.nav-grup .nav-sub{white-space:normal;overflow-wrap:anywhere}
+@media screen and (max-width:600px){
+ .topbar{padding:10px 12px;gap:8px}
+ #buka-setelan{padding:9px 10px;font-size:12px;min-height:42px}
+ .ringkas-atas{font-size:12px}
+ .hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hub-grid a{font-size:13px;padding:10px;gap:4px}
+ .hub .panel-body,.hub .panel-header{padding:14px}
+ .toolbar>.field,.toolbar>.button{flex:1 1 100%;max-width:100%;white-space:normal}
+ .kertas,.panel-body{max-width:100%;overflow-x:auto}
+}
+@media screen and (max-width:370px){.hub-grid{grid-template-columns:1fr}#buka-setelan svg{display:none}}
+@media print{
+ #panel-akun,.banner-kelola,.sidebar-backdrop,.no-print,.app-footer,.topbar,.sidebar,.flash{display:none!important}
+ .app-shell,.workspace,.page-content{display:block!important;width:auto!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:white!important}
+ .kertas,.kertas *,.leger,.leger *{color:#000!important;box-shadow:none!important}
+ .kertas,.table-wrap,.kertas table,.leger{overflow:visible!important;max-width:100%!important;min-width:0!important;width:100%!important;margin-inline:0!important}
+ .kertas table,.leger{break-inside:auto!important}
+ .kertas td,.kertas th,.leger th,.leger td{overflow-wrap:anywhere;white-space:normal!important;background:white!important;position:static!important}
+ .kertas tr,.leger tr,.xl-ttd,.ttd{break-inside:avoid}
+ .kertas thead,.leger thead{display:table-header-group}
+ .leger{table-layout:fixed;border-collapse:collapse;font-size:9pt}
+ .leger td,.leger th{font-size:8pt!important;border:1px solid #222!important;padding:4px!important;text-align:center}
+ .leger th:first-child{width:7mm}
+ .leger th:nth-child(2){width:42mm}
+ .leger td:nth-child(2){text-align:left}
+ .leger th.mp{writing-mode:vertical-rl;width:auto!important;max-height:40mm}
+ .sertif{width:100%!important;height:209mm!important;aspect-ratio:auto;page:sertif}
+ .sertif:last-of-type{break-after:auto}
+ .sertif-isi{inset:26% 15% 7%}
+ .sertif-isi .s-judul{font-size:27pt}
+ .sertif-isi .s-nama{font-size:20pt}
+ .sertif-isi .s-rank{font-size:18pt}
+ @page sertif{size:legal landscape;margin:3mm 6.35mm}
+ @page induksampul{size:legal portrait;margin:3mm 2mm 28mm 12mm}
+ .induk-sampul{page:induksampul}
+}
+.nama-panel{display:grid;gap:6px;background:#eaf3ff;color:#123f71;padding:16px;border-radius:10px}
+.format-cetak{border-left:3px solid #3473bf;padding:9px 14px;color:var(--muted);font-size:13px;margin-bottom:16px}
+@media print{
+ .sertif-isi .s-kalimat{font-size:10pt;line-height:1.3}
+ .sertif-isi .s-ttd{font-size:10pt;line-height:1.2;position:static;width:100%;margin-top:auto}
+ .sertif-isi .s-instansi{font-size:14pt}
+ .sertif-isi .s-alamat,.sertif-isi .s-koor{font-size:9pt}
+ .kertas h3,.kertas h2{break-after:avoid}
+}
+#panel-akun #tutup-setelan{flex:0 0 40px;width:40px;height:40px;min-height:40px;justify-content:center;padding:0;line-height:1}
+#panel-akun .opsi-akun>a.button{color:var(--ink,#18365c);border:1px solid var(--line,#cbd9ec);background:var(--surface,#fff);border-radius:7px}
+#panel-akun .opsi-akun>a.button:hover{border-color:#3473bf}
+#panel-akun .header-context{justify-content:start}
+#panel-akun .school-info{flex:none}
+#panel-akun .ganti-akun .avatar{overflow:hidden;line-height:1}
