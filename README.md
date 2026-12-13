@@ -18,39 +18,6 @@ Menu samping Wali Kelas dikelompokkan menjadi Data kelas, Penilaian, Rekap dan c
 
 **Pembaruan instalasi lama** — Cadangkan folder database dan pertahankan .env lama. Jalankan php artisan optimize:clear lalu php artisan migrate dan masuk kembali. Akun Guru Kelas otomatis menjadi Wali Kelas tanpa menghapus tugas. Akun yang berbeda tetap terpisah. Wali Kelas memakai Penilaian → Input nilai untuk kelas sendiri dan Kelas mengajar saya di dasbor untuk tugas tambahan.
 
-## Instalasi baru
-
-Butuh PHP 8.4.1 atau lebih baru dengan ekstensi PDO SQLite, mbstring, ZIP, DOM, dan SimpleXML. Folder `vendor` sudah disertakan, jadi Composer tidak wajib.
-
-Windows: klik dua kali `pasang.bat`. Linux/macOS: jalankan `sh pasang.sh`. Skrip ini menyalin `.env.example` menjadi `.env`, membuat kunci aplikasi, membuat database, dan menjalankan migrasi. Cara manual:
-
-```sh
-php -r "if (!file_exists('.env')) copy('.env.example', '.env'); if (!file_exists('database/database.sqlite')) touch('database/database.sqlite');"
-php artisan key:generate
-php artisan migrate --force
-php artisan rapor:periksa
-php artisan serve
-```
-
-Buka alamat yang ditampilkan Artisan. Pada instalasi yang masih kosong, halaman masuk menampilkan **Pengaturan awal** untuk membuat akun **Operator Sekolah** pertama. Setelah itu pendaftaran mandiri ditutup; operator membuat akun guru dan wali kelas dari menu **Operator sekolah**. Untuk menambah sekolah lain pada server yang sama, pengelola server menjalankan `php artisan operator:buat --help`.
-
-Paket ini tidak berisi data siswa, akun, maupun berkas `.env`.
-
-## Memperbarui dari versi sebelumnya (v15)
-
-1. Hentikan server. Salin `.env`, `database/database.sqlite`, dan folder `database/akun` ke tempat aman sebagai cadangan.
-2. Ekstrak ZIP ke folder proyek lama dan pilih timpa. ZIP ini tidak memuat `.env` maupun database, jadi data Anda tidak tertimpa.
-3. Buka `.env` lama, lalu ubah atau tambahkan baris berikut (lihat `.env.example`): `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_ENCRYPT=true`, `LOG_LEVEL=warning`, `RAPOR_PENDAFTARAN_TERBUKA=false`.
-4. Dari folder yang berisi `artisan`, jalankan:
-
-```sh
-php artisan optimize:clear
-php artisan migrate --force
-php artisan rapor:periksa
-php artisan serve
-```
-
-Setelah migrasi, **semua akun lama diminta mengganti kata sandi sekali** saat masuk berikutnya (aturan baru: minimal 10 karakter, huruf dan angka). Skema database tiap akun diperbarui otomatis saat akun dibuka.
 
 ## Keamanan dan operasional
 
