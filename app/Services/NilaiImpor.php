@@ -22,7 +22,7 @@ class NilaiImpor
 
     private static function siswa(array $mapel, ?string $agama): array
     {
-        $q = DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->orderBy('nama');
+        $q = DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif')->orderBy('nama');
         if ($mapel['is_agama'] && $agama) $q->where('agama', $agama);
         return $q->get()->map(fn($r) => (array)$r)->all();
     }

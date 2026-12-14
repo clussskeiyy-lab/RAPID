@@ -73,45 +73,82 @@ class Penugasan
     {
         $db = AkunService::pusat();
         $daftar = [];
+        $rekap = self::daftarGuru($guru)->keyBy(fn($t)=>$t->wali_id.'/'.$t->kelas.'/'.$t->mapel_id);
         foreach ($db->table('tugas_mengajar')->where('guru_id',$guru)->get()->groupBy('wali_id') as $wali=>$baris) {
             $katalog = self::katalog($wali);
             foreach ($baris as $t) {
                 $m = $katalog->get($t->mapel_id);
-                $rekap = [];
-                if ($m && (int)$m->kelas === (int)$t->kelas) {
-                    self::ringkas($t, true);
-                    $rekap = $t->rekap;
-                }
-                $daftar[] = ['key'=>"$wali/$t->kelas/$t->mapel_id",
-                    'label'=>$t->kelas.($m->rombel ?? '').' · '.($m->nama ?? 'Mapel nonaktif'), 'rekap'=>$rekap];
+                $key = "$wali/$t->kelas/$t->mapel_id";
+                $daftar[] = ['key'=>$key, 'label'=>$t->kelas.($m->rombel ?? '').' · '.($m->nama ?? 'Mapel nonaktif'),
+                    'rekap'=>$rekap->get($key)->rekap ?? null];
             }
         }
         $db->table('arsip_tugas')->insert(['sekolah_id'=>$sekolah,'guru_id'=>$guru,
             'periode'=>$periode,'daftar'=>json_encode($daftar, JSON_THROW_ON_ERROR),'disimpan'=>now()]);
     }
 
-    private static function ringkas($t, bool $semua = false): void
+    private static function ringkas($t): void
     {
         $asal = DB::getDefaultConnection();
         try {
             DB::setDefaultConnection('tinjau');
             $m = DB::table('mapel')->where('id',$t->mapel_id)->firstOrFail();
-            $q = DB::table('siswa')->where('sekolah_id',$m->sekolah_id)->where('kelas',$t->kelas);
-            if (!$semua) $q->where('status_siswa','aktif');
-            $siswa = arr($q->orderBy('nama')->get(['id','nama','agama','nis','nisn','status_siswa']));
+            $siswa = arr(DB::table('siswa')->where('sekolah_id',$m->sekolah_id)
+                ->where('kelas',$t->kelas)->whereIn('status_siswa',['aktif','lulus'])->orderBy('nama')->get(['id','nama','agama','status_siswa']));
             $nilai = RekapNilai::muat($siswa, [(array)$m])['hasil'];
             $t->rekap = [];
             $t->dinilai = 0;
+            $t->jumlah_aktif = 0; $t->dinilai_aktif = 0;
             foreach ($siswa as $s) {
                 $na = $nilai[$s['id']][$m->id]['na'] ?? null;
                 if ($na !== null) $t->dinilai++;
-                $t->rekap[] = ['nama'=>$s['nama'],'nis'=>$s['nis'],'nisn'=>$s['nisn'],'status'=>$s['status_siswa'],'na'=>$na];
+                if ($s['status_siswa'] === 'aktif') { $t->jumlah_aktif++; if ($na !== null) $t->dinilai_aktif++; }
+                $t->rekap[] = ['nama'=>$s['nama'],'na'=>$na];
             }
             $t->jumlah = count($siswa);
             $t->persen = $t->jumlah ? round(100*$t->dinilai/$t->jumlah) : 0;
         } finally {
             DB::setDefaultConnection($asal);
         }
+    }
+
+    /** Penugasan mapel aktif pada rombel tertentu, termasuk penugasan wali yang merangkap. */
+    public static function untukKelas(int $wali, int $kelas, string $periode)
+    {
+        $katalog = self::katalog($wali);
+        $hasil = self::aktif()->where('t.wali_id',$wali)->where('t.kelas',$kelas)->get()
+            ->filter(fn($t) => $katalog->has($t->mapel_id) && (int)$katalog[$t->mapel_id]->kelas === $kelas);
+        foreach ($hasil as $t) {
+            $t->mapel = $katalog[$t->mapel_id]->nama;
+            $t->diserahkan = AkunService::pusat()->table('penyerahan_mapel')->where('tugas_id',$t->id)->where('periode',$periode)->exists();
+            self::ringkas($t);
+        }
+        return $hasil;
+    }
+
+    public static function kunciMapel(int $wali, int $kelas, ?int $mapel = null): void
+    {
+        $tugas = self::aktif()->where('t.wali_id',$wali)->where('t.kelas',$kelas);
+        if ($mapel !== null) $tugas->where('t.mapel_id',$mapel);
+        $ids = $tugas->pluck('t.id');
+        abort_if(AkunService::pusat()->table('penyerahan_mapel')->whereIn('tugas_id',$ids)->where('periode',self::periode(sekolah()))->exists(),423,'Nilai mapel telah diserahkan. Kembalikan nilai melalui Finalisasi terlebih dahulu.');
+    }
+
+    /** Katalog penugasan aktif milik guru; tidak membaca nilai siswa. */
+    public static function katalogGuru(int $guru)
+    {
+        $hasil = collect();
+        foreach (self::aktif()->where('t.guru_id', $guru)->get()->groupBy('wali_id') as $wali => $tugas) {
+            $katalog = self::katalog($wali);
+            foreach ($tugas as $t) {
+                $m = $katalog->get($t->mapel_id);
+                if (!$m || (int)$m->kelas !== (int)$t->kelas) continue;
+                $t->mapel = $m->nama;
+                $t->rombel = $m->rombel;
+                $hasil->push($t);
+            }
+        }
+        return $hasil;
     }
 
     public static function daftarGuru(int $guru)
@@ -124,6 +161,7 @@ class Penugasan
                 if (!$m || $m->kelas != $t->kelas) continue;
                 $t->mapel = $m->nama;
                 $t->rombel = $m->rombel;
+                $t->diserahkan = AkunService::pusat()->table('penyerahan_mapel')->where('tugas_id',$t->id)->where('periode',self::periode(sekolah()))->exists();
                 self::ringkas($t);
                 $hasil->push($t);
             }

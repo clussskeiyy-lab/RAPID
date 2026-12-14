@@ -59,6 +59,7 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
     Route::get('/nilai/templat', [UnggahNilaiController::class, 'templat']);
     Route::post('/nilai/unggah', [UnggahNilaiController::class, 'unggah'])->middleware('throttle:20,1');
 
+    Route::post('/mengajar/{id}/serah', [\App\Http\Controllers\SerahNilaiController::class,'simpan'])->whereNumber('id');
     Route::match(['get','post'], '/mengajar/{id}', [PenugasanController::class, 'lembar'])->whereNumber('id');
     Route::middleware(HanyaOperator::class)->group(function () {
         Route::get('/operator/riwayat-nilai', [\App\Http\Controllers\RiwayatNilaiController::class,'index']);

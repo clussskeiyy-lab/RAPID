@@ -19,8 +19,8 @@ class CatatanController extends Controller
         $sk = sekolah();
         $tabs = $this->lembar($sk);
         $aktif = array_key_exists((string)$r->lembar, $tabs) ? $r->lembar : 'absensi';
-        return view('catatan', compact('sk', 'tabs', 'aktif') + ['siswa' => arr(DB::table('siswa')->where('status_siswa', 'aktif')
-            ->where('sekolah_id', sid())->where('kelas', kls())->orderBy('nama')->get())]);
+        return view('catatan', compact('sk', 'tabs', 'aktif') + ['siswa' => arr(DB::table('siswa')
+            ->where('sekolah_id', sid())->where('kelas', kls())->whereIn('status_siswa',$aktif==='keputusan' ? ['aktif','lulus'] : ['aktif'])->orderBy('nama')->get())]);
     }
 
     public function simpan(Request $r)
@@ -41,7 +41,9 @@ class CatatanController extends Controller
                             fn($e) => trim((string)($e['nama'] ?? '')) !== '')), JSON_UNESCAPED_UNICODE),
                     ],
                 };
-                DB::table('siswa')->where('status_siswa', 'aktif')->where('id', $id)->where('sekolah_id', sid())->where('kelas', kls())->update($isi);
+                // Status lulus hanya diproses operator setelah persetujuan rapor.
+                DB::table('siswa')->where('id', $id)->where('sekolah_id', sid())->where('kelas', kls())
+                    ->where('status_siswa','aktif')->update($isi);
             }
         });
         return redirect('/catatan?lembar=' . $aktif)->with('status', 'Lembar kelas berhasil disimpan.');

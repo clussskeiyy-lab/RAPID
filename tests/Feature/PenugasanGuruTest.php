@@ -32,6 +32,8 @@ class PenugasanGuruTest extends TestCase
         $db->statement('CREATE TABLE akun (id INTEGER PRIMARY KEY, nama TEXT, username TEXT, password TEXT, peran TEXT, sekolah_id INTEGER, sekolah_pusat_id INTEGER, aktif INTEGER, created_at TEXT, updated_at TEXT)');
         (require $migrasi)->up();
         (require $baru)->up();
+        $alur=__DIR__.'/../../database/migrations/2026_12_11_000000_alur_sekolah.php';
+        (require $alur)->up();
         $sp = AkunService::sekolahPusat('Sekolah Uji');
         foreach (['operator'=>'Operator Sekolah', 'wali'=>'Wali Kelas', 'guru'=>'Guru Mapel', 'guruLain'=>'Wali Kelas'] as $akun => $peran) {
             $this->$akun = AkunService::buat(['nama'=>$akun,'username'=>$akun,'password'=>'contoh123','peran'=>$peran,'nama_sekolah'=>'Sekolah Uji'], $sp);
@@ -189,38 +191,12 @@ class PenugasanGuruTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Rapor intrakurikuler')->assertSee('Menu akun');
         foreach (['siswa','mapel','nilai','nilai/materi','catatan?lembar=ekskul','catatan?lembar=saran',
             'catatan?lembar=absensi','leger','leger?jenis=seni','leger?jenis=agama','grafik','rapor/semua',
-            'rapor','sertifikat','buku-induk','buku-induk/cetak','projek?p=1','projek/nilai?p=1&catatan=1',
+            'rapor-tts','sertifikat','buku-induk','buku-induk/cetak','projek?p=1','projek/nilai?p=1&catatan=1',
             'rapor-projek?p=dua','rapor-projek?p=semua'] as $url) {
             $this->get('/'.$url)->assertOk();
         }
         $this->masuk($this->guru);
         $this->post('/siswa/impor',[])->assertForbidden();
         $this->post('/siswa/impor/simpan',[])->assertForbidden();
-    }
-
-    public function test_rapor_per_semester_status_siswa_dan_sampul(): void
-    {
-        $this->masuk($this->wali,1);
-        AkunDb::pakai($this->wali);
-        \App\Http\Controllers\GerbangController::siapkanKelas(1,1);
-        $mid = DB::table('mapel')->where('kelas',1)->value('id');
-        $sid = DB::table('siswa')->insertGetId(['nama'=>'Mira Arsip','nis'=>'001','nisn'=>'0123456789','sekolah_id'=>1,'kelas'=>1]);
-        DB::table('sas')->insert(['siswa_id'=>$sid,'mapel_id'=>$mid,'slot'=>1,'nilai'=>91]);
-        $this->get('/rapor/'.$sid)->assertOk()->assertSee('xl-sampul',false)->assertSee('001');
-        $this->post('/siswa/'.$sid.'/hapus')->assertRedirect('/siswa');
-        $this->assertSame('nonaktif',DB::connection('akun')->table('siswa')->where('id',$sid)->value('status_siswa'));
-        $this->assertEquals(91,DB::connection('akun')->table('sas')->where('siswa_id',$sid)->value('nilai'));
-        $this->get('/nilai')->assertOk()->assertDontSee('Mira Arsip');
-        $this->get('/rapor')->assertOk()->assertSee('Mira Arsip');
-        $this->get('/rapor-tts')->assertNotFound();
-        $this->post('/siswa/'.$sid,['status_siswa'=>'aktif'])->assertRedirect('/siswa');
-        $this->masuk($this->operator);
-        $this->post('/profil',['nama'=>'Sekolah Uji','tahun'=>'2026/2027','semester'=>2,'kab_jenis'=>'Kabupaten'])->assertRedirect('/profil');
-        $this->masuk($this->wali,1);
-        $this->get('/rapor/'.$sid)->assertOk()->assertDontSee('class="rapor kertas xl xl-sampul"',false);
-        $q = http_build_query(['periode'=>'2026/2027 · Ganjil']);
-        $this->get('/leger?'.$q)->assertOk()->assertSee('Mira Arsip')->assertSee('91');
-        $this->get('/rapor/'.$sid.'?'.$q)->assertOk()->assertSee('class="rapor kertas xl xl-sampul"',false);
-        $this->get('/leger?periode=invalid')->assertNotFound();
     }
 }

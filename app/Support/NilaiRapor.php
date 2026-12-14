@@ -10,7 +10,7 @@ final class NilaiRapor
         $jumlah = 0;
         $pembagi = 0;
         foreach ($rata as $i => $nilai) {
-            if ($nilai > 0) {
+            if ($nilai !== null) {
                 $jumlah += $nilai * $bobot[$i];
                 $pembagi += $bobot[$i];
             }

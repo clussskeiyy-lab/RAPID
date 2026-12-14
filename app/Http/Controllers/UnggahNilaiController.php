@@ -10,7 +10,7 @@ class UnggahNilaiController extends Controller
 {
     private function agamaDaftar(): array
     {
-        return array_values(array_unique(array_filter(DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->pluck('agama')->all())));
+        return array_values(array_unique(array_filter(DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif')->pluck('agama')->all())));
     }
 
     private function pilih(Request $r): array
@@ -33,6 +33,7 @@ class UnggahNilaiController extends Controller
     {
         [, $cur, , $agama] = $this->pilih($r);
         abort_unless($cur, 404);
+        if (!class_exists(\ZipArchive::class) || !class_exists(\DOMDocument::class)) return back()->withErrors(['berkas'=>'Aktifkan ekstensi PHP zip dan dom/xml, lalu jalankan ulang server.']);
         $file = NilaiImpor::templat((int)$cur['id'], $agama);
         $nama = 'Templat-nilai-' . preg_replace('/[^A-Za-z0-9]+/', '-', $cur['nama'] . ($agama ? ' ' . $agama : '') . ' Kelas ' . kls()) . '.xlsx';
         return response()->download($file, $nama)->deleteFileAfterSend(true);

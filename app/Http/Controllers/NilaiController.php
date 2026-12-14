@@ -18,7 +18,7 @@ class NilaiController extends Controller
         if (!$mapel) return redirect('/mapel')->with('status', 'Aktifkan atau tambahkan mata pelajaran sebelum mengisi nilai.');
         $cur   = collect($mapel)->firstWhere('id', (int)$r->query('mapel', $mapel[0]['id'] ?? 0)) ?? $mapel[0];
         $mid   = $cur['id'];
-        $siswa = arr(DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->orderBy('nama')->get());
+        $siswa = arr(DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif')->orderBy('nama')->get());
         // Mapel agama: tiap agama punya TP sendiri, jadi daftar siswa dan TP disaring menurut agama.
         $agamaList = []; $agamaPilih = null;
         $tpQ = DB::table('tp')->where('mapel_id', $mid);
@@ -78,7 +78,7 @@ class NilaiController extends Controller
     {
         $mid = (int)$r->mapel;
         abort_unless($this->mapelMilik($mid)->exists(), 404);
-        $murid = DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls());
+        $murid = DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif');
         $tujuan = DB::table('tp')->where('mapel_id', $mid);
         if ($this->mapelMilik($mid)->value('is_agama')) {
             $r->validate(['agama'=>'nullable|string|max:100']);
@@ -104,11 +104,15 @@ class NilaiController extends Controller
                 abort_if(array_diff(array_keys($isi), $kolom), 422, 'Kolom penilaian berubah. Buka kembali lembar nilai.');
             }
         }
-        DB::transaction(function () use ($r, $mid) {
+        $perubahan=[];
+        DB::transaction(function () use ($r, $mid, &$perubahan) {
             if (!$r->attributes->has('tugas')) DB::table('mapel')->where('id', $mid)->update(['kktp' => (int)$r->kktp]);
             foreach ($r->input('n', []) as $sid => $baris) {
                 foreach ($baris as $tid => $v) {
                     $kunci = ['siswa_id' => $sid, 'tp_id' => $tid];
+                    $lama=DB::table('nilai')->where($kunci)->value('nilai');
+                    $baru=$v===null||$v===''?null:(float)$v;
+                    if (($lama===null?null:(float)$lama)!==$baru) $perubahan[]=['jenis'=>'TP']+$kunci+['lama'=>$lama,'baru'=>$baru];
                     if ($v === null || $v === '') DB::table('nilai')->where($kunci)->delete();
                     else DB::table('nilai')->updateOrInsert($kunci, ['nilai' => max(0, min(100, (float)$v))]);
                 }
@@ -117,11 +121,15 @@ class NilaiController extends Controller
             foreach ($r->input('sas', []) as $sid => $slots) {
                 foreach ((array)$slots as $slot => $v) {
                     $kunci = ['siswa_id' => $sid, 'mapel_id' => $mid, 'slot' => $slot];
+                    $lama=DB::table('sas')->where($kunci)->value('nilai');
+                    $baru=$v===null||$v===''?null:(float)$v;
+                    if (($lama===null?null:(float)$lama)!==$baru) $perubahan[]=['jenis'=>'SAS']+$kunci+['lama'=>$lama,'baru'=>$baru];
                     if ($v === null || $v === '') DB::table('sas')->where($kunci)->delete();
                     else DB::table('sas')->updateOrInsert($kunci, ['nilai' => max(0, min(100, (float)$v))]);
                 }
             }
         });
+        if ($perubahan) \App\Services\AkunService::pusat()->table('riwayat_nilai')->insert(['sekolah_id'=>akun()['sekolah_pusat_id'],'aktor'=>session('akun_id'),'wali_id'=>$r->attributes->get('tugas')->wali_id ?? (session('kelola_akun_id') ?: session('akun_id')),'kelas'=>kls(),'periode'=>\App\Services\Penugasan::periode(sekolah()),'perubahan'=>json_encode($perubahan,JSON_THROW_ON_ERROR),'waktu'=>now()]);
         if ($t = $r->attributes->get('tugas')) {
             return redirect('/mengajar/'.$t->id.($r->agama ? '?agama='.urlencode($r->agama) : ''))
                 ->with('status', 'Nilai tersimpan di kelas '.$t->kelas.' dan dapat dibuka oleh '.$t->wali.'.');

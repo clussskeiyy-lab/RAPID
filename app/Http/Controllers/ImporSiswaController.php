@@ -27,7 +27,7 @@ class ImporSiswaController extends Controller
             return gmdate('Y-m-d',((int)$s-25569)*86400);
         foreach (['!Y-m-d','!d/m/Y','!d-m-Y','!d.m.Y'] as $format) {
             $d = \DateTimeImmutable::createFromFormat($format,$s);
-            if ($d && !\DateTimeImmutable::getLastErrors()) return $d->format('Y-m-d');
+            if ($d && \DateTimeImmutable::getLastErrors()===false) return $d->format('Y-m-d');
         }
         return null;
     }
@@ -65,7 +65,7 @@ class ImporSiswaController extends Controller
             $r['jk']=match(strtolower($r['jk'])) {'l','laki-laki','laki laki'=>'L','p','perempuan'=>'P',default=>''};
             $r['agama']=ucfirst(strtolower($r['agama']));
             if ($r['agama']==='Buddha') $r['agama']='Budha';
-            if (preg_match('/^\d{9}$/D',$r['nisn']) && is_numeric($row[$index['nisn']] ?? null) && !is_string($row[$index['nisn']])) $r['nisn']='0'.$r['nisn'];
+            if (isset($index['nisn']) && preg_match('/^\d{9}$/D',$r['nisn']) && is_numeric($row[$index['nisn']] ?? null) && !is_string($row[$index['nisn']])) $r['nisn']='0'.$r['nisn'];
             $data[$i+1]=$r;
             if (count($data)>500) throw new \RuntimeException('Maksimal 500 siswa per unggahan.');
         }
@@ -76,8 +76,11 @@ class ImporSiswaController extends Controller
     private function periksa(array $data): array
     {
         $ada = ['nis'=>[],'nisn'=>[]];
-        foreach (DB::table('siswa')->where('sekolah_id',sid())->get(['nis','nisn']) as $s)
-            foreach (['nis','nisn'] as $k) if (trim((string)$s->$k)!=='') $ada[$k][trim($s->$k)]=true;
+        foreach (\App\Services\AlurRapor::akunSekolah() as $w) {
+            if (!\App\Support\AkunDb::ada($w->id)) continue;
+            $db=\App\Support\AkunDb::sambung($w->id,'cek_impor_siswa');
+            foreach ($db->table('siswa')->get(['nis','nisn']) as $s) foreach (['nis','nisn'] as $k) if (trim((string)$s->$k)!=='') $ada[$k][trim($s->$k)]=true;
+        }
         $siap=[]; $galat=[];
         foreach ($data as $n=>$r) {
             $masalah=[];

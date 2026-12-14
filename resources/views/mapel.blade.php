@@ -89,7 +89,7 @@
             <div class="field"><label for="bs">Sumatif lingkup materi (S)</label><input id="bs" type="number" min="0" max="10" name="bobot_s" value="{{ (int)($sk['bobot_s'] ?? 1) }}"></div>
             <div class="field"><label for="ba">Sumatif akhir semester (AS)</label><input id="ba" type="number" min="0" max="10" name="bobot_as" value="{{ (int)($sk['bobot_as'] ?? 1) }}"></div>
         </div>
-        <p class="grade-formula">Nilai rapor = (bobot F × F + bobot S × S + bobot AS × AS) ÷ jumlah bobot komponen dengan rata-rata di atas nol. Jika ketiga komponen terisi dan bobotnya sama, <strong>NA = (1F + 1S + 1AS) / 3</strong></p>
+        <p class="grade-formula">Nilai rapor = (bobot F × F + bobot S × S + bobot AS × AS) ÷ jumlah bobot komponen dengan rata-rata yang terisi (termasuk nol). Jika ketiga komponen terisi dan bobotnya sama, <strong>NA = (1F + 1S + 1AS) / 3</strong></p>
         <h2 class="form-group-title">Catatan guru di rapor</h2>
         <div class="pilih-mode">
             @foreach (['saran' => ['Saran saja', 'Hanya catatan guru.'], 'ranking10' => ['Saran dan ranking 1–10', 'Ranking dicantumkan untuk peringkat 1 sampai 10.'], 'ranking' => ['Saran dan ranking semua', 'Contoh: (Ranking 7 dari 22 siswa).']] as $k => $t)

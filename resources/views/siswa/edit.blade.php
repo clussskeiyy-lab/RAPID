@@ -12,6 +12,11 @@
 <div class="form-panel">
     <form method="post" action="{{ url('/siswa/' . $s['id']) }}" data-loading-form>
         @csrf
+        <div class="field"><label for="status-siswa">Status siswa</label><select name="status_siswa" id="status-siswa">
+        @foreach (['aktif'=>'Aktif','nonaktif'=>'Tidak aktif','lulus'=>'Lulus'] as $key=>$label)
+            @if ($key!=='lulus' || ($s['status_siswa']??'')==='lulus')<option value="{{ $key }}" @selected(($s['status_siswa'] ?? 'aktif')===$key)>{{ $label }}</option>@endif
+        @endforeach
+        </select><p class="form-hint">Siswa yang naik kelas tetap aktif. Tidak aktif atau lulus masuk Arsip siswa.</p></div>
         @php
             $grup = [
                 'Identitas peserta didik' => [
@@ -59,9 +64,6 @@
                 @endif
             </div>
         @endforeach
-        <div class="field"><label for="status-siswa">Status siswa</label><select id="status-siswa" name="status_siswa" required>
-        @foreach (['aktif'=>'Aktif','nonaktif'=>'Tidak aktif','lulus'=>'Lulus'] as $k=>$v)<option value="{{ $k }}" @selected($s['status_siswa']===$k)>{{ $v }}</option>@endforeach
-        </select><small>Data dan nilai tetap tersimpan, termasuk jika siswa sudah lulus.</small></div>
         <div class="form-actions">
             <button class="button button-primary" type="submit">Simpan perubahan</button>
             <a class="button button-secondary" href="{{ url('/siswa') }}">Batal</a>

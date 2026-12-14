@@ -7,14 +7,11 @@
         <p>Kelola identitas siswa yang akan digunakan pada input nilai dan penyusunan rapor.</p>
     </div>
     <div class="page-heading-actions">
-        <span class="context-chip">{{ count($siswa) }} siswa terdaftar</span>
+        <a class="button button-secondary" href="{{ url('/siswa/arsip') }}">Arsip siswa</a><span class="context-chip">{{ count($siswa) }} siswa aktif</span>
     </div>
 </div>
 
-@php $periodePilih = request()->attributes->get('pilih_periode'); @endphp
-@include('partials.pilih-periode')
-@php $bisaEdit = !modeLihat() && !request()->attributes->has('arsip_periode'); @endphp
-@if ($bisaEdit)
+@if (!modeLihat())
 <details class="form-disclosure" id="impor-siswa">
 <summary>Impor siswa dari Excel</summary>
 <div class="disclosure-content">
@@ -24,6 +21,7 @@
 <label class="field grow">Excel .xlsx atau .xlsm · maksimal 12 MB<input type="file" name="berkas" accept=".xlsx,.xlsm" required></label>
 <button class="button button-primary">Periksa data</button>
 </form></div></details>
+@endif
 <details class="form-disclosure" @if (!count($siswa)) open @endif>
     <summary>Tambah data siswa</summary>
     <div class="disclosure-content">
@@ -65,7 +63,6 @@
         </form>
     </div>
 </details>
-@endif
 
 @if (count($siswa))
     <div class="table-wrap">
@@ -82,19 +79,16 @@
                         <td>{{ $i + 1 }}</td>
                         <td>{{ $s['nis'] ?: 'Belum diisi' }}</td>
                         <td>{{ $s['nisn'] ?: 'Belum diisi' }}</td>
-                        <td><strong>{{ $s['nama'] }}</strong>@if (!$s['nis'] || !$s['nisn'])<small class="muted"> · Identitas belum lengkap</small>@endif</td>
+                        <td><strong>{{ $s['nama'] }}</strong></td>
                         <td>{{ $s['jk'] === 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
-                        <td>{{ $s['agama'] }}</td><td>{{ ['aktif'=>'Aktif','nonaktif'=>'Tidak aktif','lulus'=>'Lulus'][$s['status_siswa']] }}</td>
+                        <td>{{ $s['agama'] }}</td><td>Aktif</td>
                         <td>
                             <div class="table-actions">
-                                <a class="button button-secondary button-small" href="{{ url('/rapor/'.$s['id']).'?'.http_build_query(['periode'=>$periodePilih]) }}">Rapor</a>
-                                @if ($bisaEdit)
                                 <a class="button button-secondary button-small" href="{{ url('/siswa/' . $s['id'] . '/edit') }}">Edit</a>
-                                @if ($s['status_siswa'] === 'aktif')<form method="post" action="{{ url('/siswa/' . $s['id'] . '/hapus') }}" data-loading-form onsubmit="return confirm('Nonaktifkan siswa ini? Nilai tetap tersimpan.')">
+                                <form method="post" action="{{ url('/siswa/' . $s['id'] . '/hapus') }}" data-loading-form onsubmit="return confirm('Nonaktifkan siswa ini? Nilai tetap disimpan.')">
                                     @csrf
                                     <button class="button button-danger button-small" type="submit">Nonaktifkan</button>
-                                </form>@endif
-                                @endif
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -105,7 +99,7 @@
 @else
     <div class="empty-state">
         <strong>Daftar siswa masih kosong</strong>
-        <p>Tidak ada siswa yang sesuai dengan kelas, periode, dan status yang dipilih.</p>
+        <p>Isi formulir di atas untuk mulai menyimpan data siswa kelas.</p>
     </div>
 @endif
 @endsection

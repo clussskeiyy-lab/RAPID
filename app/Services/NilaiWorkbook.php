@@ -43,7 +43,7 @@ final class NilaiWorkbook
             throw new \DomainException('Semester workbook berbeda dari profil sekolah yang sedang dibuka.');
         }
         $kolom = $agama ? self::AGAMA[$lembar] : self::LM[$lembar];
-        $q = DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls());
+        $q = DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif');
         if ($agama) $q->where('agama', $agama);
         $siswa = $q->get(['id', 'nama'])->groupBy(fn($s) => self::nama($s->nama));
         $hasil = ['ubah' => 0, 'baru_tp' => 0, 'siswa_cocok' => 0, 'kosong' => 0, 'dilewati' => []];

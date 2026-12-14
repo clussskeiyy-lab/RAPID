@@ -48,15 +48,18 @@
 @endforelse
 </details>
 @php $ada = false; @endphp
-@foreach ($wali as $w)
-    @foreach ($katalog[$w->id] as $tingkat=>$daftar)
-        @php $ada = true; @endphp
+@foreach ($daftarRombel as $rombel)
+        @php
+            $w = $rombel['wali'];
+            $tingkat = $rombel['tingkat'];
+            $daftar = $rombel['daftar'];
+            $ada = true;
+        @endphp
         <fieldset class="tugas-set"><legend>Kelas {{ \App\Services\Penugasan::labelKelas((int)$tingkat, $daftar->first()->rombel) }} · Wali Kelas: {{ $w->nama }}</legend>
         <div class="tugas-fields">@foreach ($daftar as $m)
             @php $key = $w->id.'/'.$tingkat.'/'.$m->id; @endphp
             <label class="check"><input type="checkbox" data-mapel="{{ $m->nama }}" data-level="{{ $tingkat }}" @disabled($bentrok->has($key) && !$tersimpan->has($key)) name="pilih[]" value="{{ $key }}" @checked($tersimpan->has($key))> {{ $m->nama }} @if ($bentrok->has($key)) ({{ $bentrok->get($key)->pengajar }}) @endif</label>
         @endforeach</div></fieldset>
-    @endforeach
 @endforeach
 @if ($ada)
     <p class="form-hint">Hilangkan centang untuk mencabut akses. Nilai yang sudah tersimpan tetap ada di rapor kelas.</p>

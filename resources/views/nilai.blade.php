@@ -1,14 +1,20 @@
 @extends('layout')
 @section('title', 'Input Nilai | RAPID')
 @section('content')
-@php $tugas = request()->attributes->get('tugas'); @endphp
+@php
+$tugas = request()->attributes->get('tugas');
+$waliNilai = (int)($tugas->wali_id ?? (session('kelola_akun_id') ?: session('akun_id')));
+$periodeNilai = \App\Services\Penugasan::periode($skol);
+$terkunciNilai = modeLihat() || \App\Services\AlurRapor::status($waliNilai,kls(),$periodeNilai)!=='draf' || \App\Services\AkunService::pusat()->table('penyerahan_mapel')->where('periode',$periodeNilai)->whereIn('tugas_id',\App\Services\Penugasan::aktif()->where('t.wali_id',$waliNilai)->where('t.kelas',kls())->where('t.mapel_id',$cur['id'])->pluck('t.id'))->exists();
+@endphp
+@if($terkunciNilai)<div class="notice"><strong>Mode lihat — nilai terkunci.</strong> Penyerahan harus dikembalikan melalui Finalisasi sebelum nilai diubah. Rapor final hanya dapat dibuka kembali sesuai hak akses.</div>@endif
 <div class="page-heading">
     <div>
         <h1>{{ $tugas ? $cur['nama'] : 'Isi nilai' }}</h1>
         @if ($tugas)<strong>Kelas {{ $skol['kelas'] }} · Wali kelas {{ $tugas->wali }}</strong>@endif
         <p>Pilih penilaian, lalu ketik nilai siswa. Tekan Enter untuk lanjut ke siswa berikutnya.</p>
     </div>
-    @if ($tugas)<a class="button button-secondary" href="{{ url('/') }}">Kelas mengajar saya</a>@else
+    @if ($tugas)<div class="page-heading-actions"><a class="button button-secondary" href="{{ url('/kurikulum/tugas/'.$tugas->id) }}">Kurikulum &amp; TP</a><a class="button button-secondary" href="{{ url('/') }}">Kelas mengajar saya</a></div>@else
     <div class="page-heading-actions"><a class="button button-secondary" href="{{ url('/nilai/materi?' . http_build_query(['mapel' => $cur['id'] ?? null, 'agama' => $agamaPilih ?? null])) }}">Input LM dan TP</a><a class="button button-secondary" href="{{ url('/nilai/unggah?' . http_build_query(['mapel' => $cur['id'], 'agama' => $agamaPilih])) }}">Unggah nilai dari Excel</a></div>
     @endif
 </div>
@@ -39,7 +45,7 @@
     <div class="notice">Mapel agama: setiap agama punya TP sendiri. Anda sedang mengisi nilai siswa beragama <strong>{{ $agamaPilih ?: '-' }}</strong>; pilih agama lain di atas untuk berpindah.</div>
 @endif
 
-@unless ($tugas)
+@if (!$tugas && !$terkunciNilai)
 <details class="form-disclosure spaced">
     <summary>Tambah tujuan pembelajaran</summary>
     <div class="disclosure-content">
@@ -70,7 +76,7 @@
         </form>
     </div>
 </details>
-@endunless
+@endif
 
 @php
     $aturan = opsiRapor($skol) + [
@@ -85,14 +91,14 @@
     <details class="opsional"><summary>KKTP dan rumus nilai akhir</summary><div class="grade-tools">
         <div class="field kktp-field">
             <label for="kktp">KKTP</label>
-            <input @readonly($tugas) id="kktp" type="number" name="kktp" min="0" max="100" value="{{ (int)$cur['kktp'] }}">
+            <input @readonly($tugas || $terkunciNilai) id="kktp" type="number" name="kktp" min="0" max="100" value="{{ (int)$cur['kktp'] }}">
         </div>
-        <p class="grade-formula">Nilai akhir (rapor) = <strong>(F × {{ (int)$skol['bobot_f'] }} + S × {{ (int)$skol['bobot_s'] }} + AS × {{ (int)$skol['bobot_as'] }}) ÷ jumlah bobot komponen dengan rata-rata di atas nol</strong>. Bobot diatur di Mapel &amp; KKTP.</p>
+        <p class="grade-formula">Nilai akhir (rapor) = <strong>(F × {{ (int)$skol['bobot_f'] }} + S × {{ (int)$skol['bobot_s'] }} + AS × {{ (int)$skol['bobot_as'] }}) ÷ jumlah bobot komponen dengan rata-rata yang terisi (termasuk nol)</strong>. Bobot diatur di Mapel &amp; KKTP.</p>
     </div>
 
     </details>
     @if (!count($tp))
-        <div class="notice">Belum ada tujuan pembelajaran untuk mata pelajaran ini. {{ $tugas ? 'Wali kelas dapat menambahkan TP. Nilai akhir semester sudah bisa diisi.' : 'Tambahkan TP untuk mengisi formatif dan sumatif lingkup materi.' }}</div>
+        <div class="notice">Belum ada tujuan pembelajaran untuk mata pelajaran ini. {{ $tugas ? 'Buka menu Kurikulum & Pembelajaran untuk menambahkan TP. Nilai akhir semester sudah bisa diisi.' : 'Tambahkan TP untuk mengisi formatif dan sumatif lingkup materi.' }}</div>
     @endif
 
     @if (count($siswa))
@@ -138,13 +144,13 @@
                         @foreach ($tpF as $t)
                             <th scope="col" class="kode-kol" title="{{ $t['nama'] }}">
                                 <abbr title="{{ $t['nama'] }}">{{ $t['kode'] }}</abbr>
-                                @unless ($tugas)<button class="hapus-kol" type="submit" formaction="{{ url('/nilai/tp/' . $t['id'] . '/hapus') }}" formmethod="post" aria-label="Hapus TP {{ $t['kode'] }}: {{ $t['nama'] }}" onclick="return confirm('Hapus TP ini beserta seluruh nilainya?')">×</button>@endunless
+                                @unless ($tugas || $terkunciNilai)<button class="hapus-kol" type="submit" formaction="{{ url('/nilai/tp/' . $t['id'] . '/hapus') }}" formmethod="post" aria-label="Hapus TP {{ $t['kode'] }}: {{ $t['nama'] }}" onclick="return confirm('Hapus TP ini beserta seluruh nilainya?')">×</button>@endunless
                             </th>
                         @endforeach
                         @foreach ($tpS as $t)
                             <th scope="col" class="kode-kol lingkup" title="{{ $t['nama'] }}">
                                 <abbr title="{{ $t['nama'] }}">{{ \Illuminate\Support\Str::limit($t['nama'], 22) }}</abbr>
-                                @unless ($tugas)<button class="hapus-kol" type="submit" formaction="{{ url('/nilai/tp/' . $t['id'] . '/hapus') }}" formmethod="post" aria-label="Hapus sumatif {{ $t['nama'] }}" onclick="return confirm('Hapus sumatif ini beserta seluruh nilainya?')">×</button>@endunless
+                                @unless ($tugas || $terkunciNilai)<button class="hapus-kol" type="submit" formaction="{{ url('/nilai/tp/' . $t['id'] . '/hapus') }}" formmethod="post" aria-label="Hapus sumatif {{ $t['nama'] }}" onclick="return confirm('Hapus sumatif ini beserta seluruh nilainya?')">×</button>@endunless
                             </th>
                         @endforeach
                         <th scope="col" class="kode-kol">SAS</th><th scope="col" class="kode-kol">SAT</th>
@@ -159,10 +165,10 @@
                             <td class="s1">{{ $i + 1 }}</td>
                             <td class="s2"><strong>{{ $s['nama'] }}</strong></td>
                             @foreach (array_merge($tpF, $tpS) as $t)
-                                <td><input class="score-input" type="number" inputmode="decimal" step="any" min="0" max="100" data-jenis="{{ $t['jenis'] }}" data-slot="{{ $t['slot'] }}" data-nama="{{ $t['nama'] }}" name="n[{{ $s['id'] }}][{{ $t['id'] }}]" value="{{ $nilai[$s['id']][$t['id']] ?? '' }}" aria-label="{{ $t['jenis'] === 'F' ? 'Formatif ' . $t['kode'] : 'Sumatif ' . $t['nama'] }} untuk {{ $s['nama'] }}"></td>
+                                <td><input @readonly($terkunciNilai) class="score-input" type="number" inputmode="decimal" step="any" min="0" max="100" data-jenis="{{ $t['jenis'] }}" data-slot="{{ $t['slot'] }}" data-nama="{{ $t['nama'] }}" name="n[{{ $s['id'] }}][{{ $t['id'] }}]" value="{{ $nilai[$s['id']][$t['id']] ?? '' }}" aria-label="{{ $t['jenis'] === 'F' ? 'Formatif ' . $t['kode'] : 'Sumatif ' . $t['nama'] }} untuk {{ $s['nama'] }}"></td>
                             @endforeach
                             @foreach ([1, 2] as $sl)
-                                <td><input class="score-input" type="number" inputmode="decimal" step="any" min="0" max="100" data-jenis="AS" name="sas[{{ $s['id'] }}][{{ $sl }}]" value="{{ $sas[$s['id']][$sl] ?? '' }}" aria-label="Sumatif akhir semester {{ $sl }} untuk {{ $s['nama'] }}"></td>
+                                <td><input @readonly($terkunciNilai) class="score-input" type="number" inputmode="decimal" step="any" min="0" max="100" data-jenis="AS" name="sas[{{ $s['id'] }}][{{ $sl }}]" value="{{ $sas[$s['id']][$sl] ?? '' }}" aria-label="Sumatif akhir semester {{ $sl }} untuk {{ $s['nama'] }}"></td>
                             @endforeach
                             <td class="hasil" data-hasil>{{ $h['F'] === null ? '' : fmt($h['F']) }}</td>
                             <td class="hasil" data-hasil>{{ $h['S'] === null ? '' : fmt($h['S']) }}</td>
@@ -200,7 +206,7 @@
         @endif
         <div class="form-actions sticky-aksi">
             <span class="muted" role="status" data-status-nilai>Belum ada perubahan.</span>
-            <button class="button button-primary" type="submit">Simpan nilai</button>
+            @if(!$terkunciNilai)<button class="button button-primary" type="submit">Simpan nilai</button>@endif
         </div>
     @else
         <div class="empty-state">

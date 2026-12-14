@@ -35,7 +35,7 @@
         const rerata = Object.values(grup).map(nums => nums.length ? nums.reduce((a,b) => a+b,0)/nums.length : null);
         let jumlah = 0, bobot = 0;
         rerata.forEach((v, i) => {
-            if (v > 0) { jumlah += v * aturan.bobot[i]; bobot += aturan.bobot[i]; }
+            if (v !== null && v !== undefined) { jumlah += v * aturan.bobot[i]; bobot += aturan.bobot[i]; }
         });
         const akhir = bobot ? Math.round(jumlah / bobot) : null;
         const hasil = [...rerata.map(fmt), fmt(akhir), fmt(tinggi?.nilai), tinggi?.slot, fmt(rendah?.nilai), rendah?.slot,
