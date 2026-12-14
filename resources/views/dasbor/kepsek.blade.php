@@ -1,13 +1,8 @@
 @extends('layout')
 @section('title', 'Dasbor Kepala Sekolah | RAPID')
 @section('content')
-<div class="page-heading">
-    <div>
-        <span class="badge-peran">Kepala Sekolah</span>
-        <h1>Pantauan {{ $sk['nama'] }}</h1>
-        <p>Ringkasan seluruh kelas di sekolah ini. Anda dapat membuka data setiap kelas dalam mode lihat (hanya baca). Semester {{ $sk['semester'] }} · {{ $sk['tahun'] }}.</p>
-    </div>
-</div>
+@include('partials.banner-peran', ['bannerJenis'=>'operator','bannerLencana'=>'Kepala Sekolah','bannerJudul'=>'Pantauan sekolah','bannerSub'=>$sk['nama'].' · Semester '.$sk['semester'].' · '.$sk['tahun']])
+<p class="catatan-kepsek">Ringkasan seluruh kelas di sekolah ini. Anda dapat membuka data setiap kelas dalam mode lihat (hanya baca).</p>
 
 <section class="metric-strip" aria-label="Ringkasan sekolah">
     <div class="metric"><small>Total siswa</small><strong>{{ $siswa }}</strong><span>Di {{ count($baris) }} kelas · {{ $akun }} akun guru/wali</span></div>

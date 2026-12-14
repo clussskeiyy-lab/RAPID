@@ -4,6 +4,8 @@
 <style>@page { size: A4 portrait; margin: 12mm; }</style>
 <div class="no-print format-cetak">Cetak · A4 tegak · Skala 100% · Nonaktifkan header dan footer browser</div>
 @php
+    $logoCetak = \App\Services\MediaSekolah::sumber($sk, 'logo_sekolah');
+    $ttdKepsek = ($final ?? false) ? \App\Services\MediaSekolah::sumber($sk, 'ttd_kepsek') : null;
     $lv = p5Level(); $f = fase($sk['tingkat']);
     $kota = $sk['tempat_rapor'] ?: ($sk['kabupaten'] ?? '');
     $tgl = trim($kota . ($kota && $sk['tgl_rapor'] ? ', ' : '') . hariBulan($sk['tgl_rapor'] ?? '')) ?: '………………, ………………………';
@@ -50,7 +52,7 @@
     $fokus = array_map(fn($k) => ['k' => $k] + p5Sub($k), $p['subs']);
 @endphp
 <section class="rapor kertas">
-    <h2 class="report-title">RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA</h2>
+    <h2 class="report-title rapid-print-title">@if($logoCetak)<img src="{{ $logoCetak }}" alt="Logo sekolah" class="rapid-print-logo">@endif RAPOR PROJEK PENGUATAN PROFIL PELAJAR PANCASILA</h2>
     <table class="plain identitas kepala">
         <tbody>
             <tr><td>Nama Sekolah</td><td>: {{ $sk['nama'] }}</td><td>Kelas</td><td>: {{ $sk['kelas'] }}</td></tr>
@@ -98,7 +100,7 @@
                 <td>Mengetahui,<br>Orang Tua / Wali,<br><br><br><br>{{ $titik }}</td>
                 <td>{{ $tgl }}<br>Wali Kelas,<br><br><br><br><u>{{ $sk['guru'] ?: $titik }}</u><br>{{ $sk['nip_guru'] ? 'NIP. ' . $sk['nip_guru'] : '' }}</td>
             </tr>
-            <tr><td colspan="2" class="ttd-tengah">Mengetahui,<br>Kepala Sekolah<br><br><br><br><u>{{ $sk['kepsek'] ?: $titik }}</u><br>{{ $sk['nip_kepsek'] ? 'NIP. ' . $sk['nip_kepsek'] : '' }}</td></tr>
+            <tr><td colspan="2" class="ttd-tengah">Mengetahui,<br>Kepala Sekolah<br>@if($ttdKepsek)<img class="rapid-print-signature" src="{{ $ttdKepsek }}" alt="Tanda tangan kepala sekolah">@else<br><br><br>@endif<u>{{ $sk['kepsek'] ?: $titik }}</u><br>{{ $sk['nip_kepsek'] ? 'NIP. ' . $sk['nip_kepsek'] : '' }}</td></tr>
         </tbody>
     </table>
 </section>

@@ -7,14 +7,15 @@
         <h1>Sunting soal {{ $meta['jenis'] }}</h1>
         <p>{{ $pesan ?: 'Isi soal, pilihan, dan kunci jawaban.' }} Soal yang kosong tidak akan ikut dicetak.</p>
     </div>
-    <a class="button button-secondary" href="{{ url('/soal') }}">Kembali</a>
+    <a class="button button-secondary" href="{{ url('/soal') . (($tugasSoal ?? null) ? '?tugas='.$tugasSoal->id : '') }}">Kembali</a>
 </div>
-@if ($errors->any())
-    <div class="flash flash-error" role="alert"><div>@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div></div>
-@endif
 
-<form method="post" action="{{ url('/soal/unduh') }}" data-loading-form>
+<form method="post" action="{{ url('/soal/unduh') }}">
     @csrf
+    @if ($tugasSoal ?? null)
+        <input type="hidden" name="tugas" value="{{ $tugasSoal->id }}">
+        <input type="hidden" name="mapel" value="{{ $tugasSoal->mapel_id }}">
+    @endif
     <input type="hidden" name="jenis" value="{{ $meta['jenis'] }}">
     <input type="hidden" name="mapel_nama" value="{{ $meta['mapel'] }}">
     <input type="hidden" name="waktu" value="{{ $meta['waktu'] }}">
@@ -49,7 +50,7 @@
                 <div class="soal-isi">
                     <div class="field"><label for="ur{{ $i }}">Pertanyaan</label><textarea id="ur{{ $i }}" name="ur[{{ $i }}][soal]">{{ $q['soal'] }}</textarea></div>
                     <div class="opsi-grid">
-                        <div class="field wide"><label for="ur{{ $i }}j">Kunci jawaban</label><input id="ur{{ $i }}j" name="ur[{{ $i }}][jawaban]" value="{{ $q['jawaban'] }}"></div>
+                        <div class="field wide"><label for="ur{{ $i }}j">Kunci jawaban</label><input id="ur{{ $i }}j" name="ur[{{ $i }}][jawaban]" value="{{ $q['jawaban'] ?? '' }}"></div>
                         <div class="field kunci"><label for="ur{{ $i }}t">No. TP</label><input id="ur{{ $i }}t" name="ur[{{ $i }}][tp]" value="{{ $q['tp'] ?? '' }}" inputmode="numeric"></div>
                     </div>
                 </div>
@@ -58,7 +59,7 @@
     @endif
 
     <div class="form-actions sticky-aksi">
-        <label class="check"><input type="checkbox" name="kunci" value="1" checked> Sertakan halaman kunci jawaban</label>
+        <label class="check"><input type="checkbox" name="kunci" value="1" @checked($sertakanKunci ?? true)> Sertakan halaman kunci jawaban</label>
         <button class="button button-primary" type="submit">Unduh Word (.docx)</button>
     </div>
 </form>

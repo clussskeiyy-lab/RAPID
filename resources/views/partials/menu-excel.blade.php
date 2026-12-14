@@ -11,7 +11,7 @@
     if (!modeLihat()) $menuDasar['Impor siswa Excel']='siswa#impor-siswa';
     $menuCat = ['Ekstrakurikuler'=>'catatan?lembar=ekskul','Absensi'=>'catatan?lembar=absensi','Catatan guru'=>'catatan?lembar=saran'];
     if ($sk['semester']==2) $menuCat[kls()===6?'Kelulusan':'Naik / tidak naik']='catatan?lembar=keputusan';
-    $menuCetak = ['Rekap nilai'=>'leger','Rekap seni'=>'leger?jenis=seni','Rekap agama'=>'leger?jenis=agama','Cetak rapor'=>'rapor','Grafik capaian'=>'grafik','Piagam'=>'sertifikat','Buku induk'=>'buku-induk','Pindah sekolah'=>'buku-induk#pindah'];
+    $menuCetak = ['Rekap nilai'=>'leger','Rekap seni'=>'leger?jenis=seni','Rekap agama'=>'leger?jenis=agama','Rapor akhir'=>'rapor','Grafik capaian'=>'grafik','Piagam'=>'sertifikat','Buku induk'=>'buku-induk','Pindah sekolah'=>'buku-induk#pindah'];
 @endphp
 <section class="panel spaced hub" aria-label="Menu rapor kelas">
 <div class="panel-header"><div><h2>Rapor intrakurikuler</h2><p>{{ array_sum(array_column($perMapel, "dinilai")) }} dari {{ $siswa * count($perMapel) }} nilai akhir terisi</p></div>

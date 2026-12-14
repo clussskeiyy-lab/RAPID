@@ -19,7 +19,7 @@ class ProjekController extends Controller
         return $p;
     }
 
-    private function siswa() { return arr(DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->orderBy('nama')->get()); }
+    private function siswa(bool $semua = false) { return arr(DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->when(!$semua,fn($q)=>$q->where('status_siswa','aktif'))->orderBy('nama')->get()); }
 
     public function index(Request $r)
     {
@@ -80,13 +80,13 @@ class ProjekController extends Controller
         $pilih = $r->query('p', 'semua');
         $nomor = $pilih === 'dua' ? [1, 2] : ($pilih === 'semua' ? [1, 2, 3] : [max(1, min(3, (int)$pilih))]);
         $projek = array_values(array_filter(array_map(fn($n) => $this->projek($n), $nomor), fn($x) => trim((string)$x['nama']) !== '' || $x['subs']));
-        $daftar = $this->siswa();
+        $daftar = $this->siswa(true);
         if ($id !== null) { $daftar = array_values(array_filter($daftar, fn($s) => $s['id'] == $id)); abort_unless($daftar, 404); }
         $nilai = []; $catatan = [];
         foreach ($projek as $p) {
             foreach (DB::table('p5_nilai')->where('projek_id', $p['id'])->get() as $x) $nilai[$p['id']][$x->siswa_id][$x->kunci] = $x->level;
             foreach (DB::table('p5_catatan')->where('projek_id', $p['id'])->get() as $x) $catatan[$p['id']][$x->siswa_id] = $x->catatan;
         }
-        return view('rapor_projek', ['siswa' => $daftar, 'projek' => $projek, 'nilai' => $nilai, 'catatan' => $catatan, 'sk' => sekolah(), 'pilih' => $pilih, 'satu' => $id !== null]);
+        return view('rapor_projek', ['siswa' => $daftar, 'projek' => $projek, 'nilai' => $nilai, 'catatan' => $catatan, 'sk' => sekolah(), 'final' => \App\Services\AlurRapor::status(\App\Services\ArsipRapor::akun(), kls(), \App\Services\Penugasan::periode(sekolah())) === 'final', 'pilih' => $pilih, 'satu' => $id !== null]);
     }
 }

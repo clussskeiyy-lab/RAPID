@@ -26,6 +26,11 @@ Route::post('/masuk', [GerbangController::class, 'mulai'])->middleware('throttle
 Route::post('/keluar', [GerbangController::class, 'keluar']);
 
 Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->group(function () {
+    Route::get('/kurikulum', [\App\Http\Controllers\KurikulumController::class,'index']);
+    Route::get('/kurikulum/tugas/{id}', [\App\Http\Controllers\KurikulumController::class,'detail'])->whereNumber('id');
+    Route::post('/kurikulum/tugas/{id}', [\App\Http\Controllers\KurikulumController::class,'simpan'])->whereNumber('id');
+    Route::get('/kurikulum/sekolah', [\App\Http\Controllers\KurikulumController::class,'sekolah']);
+    Route::post('/kurikulum/sekolah', [\App\Http\Controllers\KurikulumController::class,'simpanSekolah']);
     Route::get('/finalisasi', [\App\Http\Controllers\AlurController::class,'index']);
     Route::post('/finalisasi', [\App\Http\Controllers\AlurController::class,'simpan']);
     Route::get('/sandi', [SandiController::class, 'index']);
@@ -34,11 +39,12 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
     Route::get('/', [HomeController::class, 'index']);
     Route::get('/profil', [HomeController::class, 'profil']);
     Route::post('/profil', [HomeController::class, 'simpanProfil']);
-
     Route::post('/profil/media', [HomeController::class, 'simpanMedia'])->middleware(HanyaOperator::class);
+
     Route::get('/siswa/templat', [\App\Http\Controllers\ImporSiswaController::class, 'templat']);
     Route::post('/siswa/impor', [\App\Http\Controllers\ImporSiswaController::class, 'tinjau']);
     Route::post('/siswa/impor/simpan', [\App\Http\Controllers\ImporSiswaController::class, 'simpan']);
+    Route::get('/siswa/arsip', [RaporController::class, 'arsip']);
     Route::get('/siswa', [SiswaController::class, 'index']);
     Route::post('/siswa', [SiswaController::class, 'store']);
     Route::get('/siswa/{id}/edit', [SiswaController::class, 'edit']);
@@ -79,6 +85,8 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
             Route::post('/simpan', [MapelController::class, 'simpan']);
             Route::post('/{id}/hapus', [MapelController::class, 'hapus'])->whereNumber('id');
         });
+        Route::get('/operator/arsip-siswa', [RaporController::class, 'arsipOperator']);
+        Route::get('/operator/arsip-siswa/cetak', [RaporController::class, 'previewOperator']);
         Route::get('/operator', [OperatorController::class, 'index']);
         Route::post('/operator/akun', [OperatorController::class, 'simpan']);
         Route::post('/operator/akun/{id}', [OperatorController::class, 'ubah'])->whereNumber('id');
@@ -94,9 +102,10 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
     Route::post('/mapel/{id}/hapus', [MapelController::class, 'hapus']);
 
     Route::get('/leger', [RaporController::class, 'leger']);
-    Route::get('/rapor', [RaporController::class, 'index']);
     Route::get('/rapor/semua', [RaporController::class, 'semua']);
-    Route::get('/rapor/{id}', [RaporController::class, 'show']);
+    Route::get('/rapor', [RaporController::class, 'index']);
+    Route::get('/rapor/pilihan', [RaporController::class, 'preview']);
+    Route::get('/rapor/{id}', [RaporController::class, 'show'])->whereNumber('id');
     Route::get('/sertifikat', [RaporController::class, 'sertifikat']);
     Route::get('/sertifikat/{id}', [RaporController::class, 'sertifikat']);
     Route::get('/grafik', [RaporController::class, 'grafik']);
@@ -116,6 +125,9 @@ Route::middleware([PilihSekolah::class, BatasPeran::class, CatatAudit::class])->
     Route::get('/pindah/{id}', [IndukController::class, 'pindah'])->whereNumber('id');
 
     Route::get('/soal', [SoalController::class, 'index']);
+    // URL editor/unduh yang dibuka langsung dengan GET tidak boleh menjalankan POST.
+    Route::get('/soal/buat', fn () => redirect('/soal'));
+    Route::get('/soal/unduh', fn () => redirect('/soal'));
     Route::post('/soal/buat', [SoalController::class, 'buat'])->middleware('throttle:6,1');
     Route::post('/soal/unduh', [SoalController::class, 'unduh'])->middleware('throttle:20,1');
 });

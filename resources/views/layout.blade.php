@@ -6,8 +6,7 @@
     <meta name="theme-color" content="#082752">
     <link rel="icon" href="{{ asset('img/favicon.png') }}">
     <title>@yield('title', 'RAPID | Rapor Pintar')</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') . '?tema=biru2' }}">
-    <link rel="stylesheet" href="{{ asset('css/workbook.css') . '?tema=final4' }}">
+    <link rel="stylesheet" href="{{ asset('css/base.css') }}?v=opt1">
     <script>
         try {
             if (localStorage.getItem('rapid-theme') === 'dark') {
@@ -15,10 +14,12 @@
             }
         } catch (error) {}
     </script>
-    <link rel="stylesheet" href="{{ asset('css/kelas.css') }}">
-    <script defer src="{{ asset('js/kelas.js') }}"></script>
-    <link rel="stylesheet" href="{{ asset('css/rombel-sandi.css') }}?v=1">
-    <script defer src="{{ asset('js/sandi-toggle.js') }}?v=1"></script>
+    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}?v=opt1">
+    <script defer src="{{ asset('js/dashboard.js') }}?v=opt1"></script>
+    
+    
+    
+    <script>try{if(!sessionStorage.getItem('rapid-awal')){document.documentElement.classList.add('rapid-awal');sessionStorage.setItem('rapid-awal','1');}}catch(e){}</script>
 </head>
 <body>
 
@@ -63,7 +64,19 @@
 
         <p class="sidebar-label">{{ peranEfektif() }}</p>
         <nav class="nav-list">
-            @if (peranEfektif() === 'Wali Kelas') @include('partials.nav-wali') @else
+            @if (peranEfektif() === 'Guru Mapel')
+                @php $guruAktif = request()->is('soal','soal/*') ? 'soal' : (request()->is('kurikulum*') ? 'kurikulum' : (request()->is('mengajar/*') ? 'input' : request()->query('bagian','kelas'))); @endphp
+                @foreach ([
+                    'kelas'=>['Kelas mengajar saya','M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6'],
+                    'kurikulum'=>['Kurikulum & Pembelajaran','M4 19V5h16v14H4m0-3h16M8 8h8m-8 4h5'],
+                    'input'=>['Input nilai','M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+                    'soal'=>['Buat soal UTS/UAS','M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+                    'rekap'=>['Rekap nilai','M3 3v18h18M7 16v-5m5 5V7m5 9v-7'],
+                    'profil'=>['Profil saya','M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8'],
+                ] as $key=>$item)
+                    @include('partials.nav-link', ['navHref'=>in_array($key,['kurikulum','soal'],true) ? url('/'.$key) : url('/').'?bagian='.$key, 'navLabel'=>$item[0], 'navIcon'=>$item[1], 'navActive'=>$guruAktif===$key])
+                @endforeach
+            @elseif (peranEfektif() === 'Wali Kelas') @include('partials.nav-wali') @else
             @php
                 $utama = ['', 'siswa', 'nilai', 'catatan', 'leger', 'operator'];
                 if (count($menu) <= 4) $utama = array_column($menu, 0);
@@ -79,13 +92,24 @@
                 </details>
             @endif
             @endif
-            @if (peranEfektif() === 'Guru Mapel')
-                <a class="nav-link" href="{{ url('/') }}?bagian=kelas">Kelas saya</a>
-                <a class="nav-link" href="{{ url('/') }}?bagian=input">Input nilai</a>
-                <a class="nav-link" href="{{ url('/') }}?bagian=rekap">Rekap nilai</a>
-                <a class="nav-link" href="{{ url('/') }}?bagian=profil">Profil saya</a>
+            @if (in_array(peranEfektif(), ['Operator Sekolah','Kepala Sekolah','Wali Kelas']) && !session('kelola_akun_id'))
+                @include('partials.nav-link', ['navHref'=>url('/finalisasi'), 'navLabel'=>'Finalisasi rapor', 'navIcon'=>'M9 12l2 2 4-4M7 3h10v4h3v14H4V7h3z', 'navActive'=>request()->is('finalisasi','finalisasi/*')])
+            @endif
+            @if (in_array(peranEfektif(), ['Operator Sekolah','Kepala Sekolah']) && !session('kelola_akun_id'))
+                @include('partials.nav-link', ['navHref'=>url('/kurikulum/sekolah'), 'navLabel'=>'Kurikulum & CP', 'navIcon'=>'M4 19V5h16v14H4m0-3h16M8 8h8m-8 4h5', 'navActive'=>request()->is('kurikulum','kurikulum/*')])
+            @endif
+            @if (peranEfektif() === 'Operator Sekolah')
+                @foreach ([
+                    ['operator/riwayat-nilai','Riwayat perubahan nilai','M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2'],
+                    ['operator/cadangan','Cadangan & pemulihan','M12 3c5 0 9 1.5 9 4s-4 4-9 4-9-1.5-9-4 4-4 9-4zM3 7v10c0 2.5 4 4 9 4s9-1.5 9-4V7M3 12c0 2.5 4 4 9 4s9-1.5 9-4'],
+                    ['operator/master-siswa','Master siswa & alumni','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8 4a4 4 0 0 1 5 4v2m-5-18a4 4 0 0 1 0 8'],
+                    ['operator/siklus','Kenaikan kelas & kelulusan','M3 18l6-6 4 4 8-10m-6 0h6v6'],
+                    ['operator/arsip-siswa','Arsip siswa sekolah','M3 4h18v4H3zM5 8v12h14V8m-10 4h6'],
+                ] as $item)
+                    @include('partials.nav-link', ['navHref'=>url($item[0]), 'navLabel'=>$item[1], 'navIcon'=>$item[2], 'navActive'=>request()->is($item[0],$item[0].'/*')])
+                @endforeach
             @elseif (peranAktor() === 'Wali Kelas')
-                <a class="nav-link" href="{{ url('/') }}#kelas-saya">Tugas mengajar</a>
+                @include('partials.nav-link', ['navHref'=>url('/').'#kelas-saya', 'navLabel'=>'Tugas mengajar', 'navIcon'=>'M4 4h16v12H4zM8 20h8m-4-4v4', 'navActive'=>false])
             @endif
         </nav>
 
@@ -98,6 +122,11 @@
             <button class="mobile-menu-button" type="button" data-menu-toggle aria-controls="main-sidebar" aria-expanded="false" aria-label="Buka menu navigasi">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
+            @if ($logoSekolah = \App\Services\MediaSekolah::sumber($sk, 'logo_sekolah'))
+                <span class="logo-sekolah rapid-logo-sekolah"><img src="{{ $logoSekolah }}" alt="Logo {{ $sk['nama'] }}"></span>
+            @else
+                <span class="logo-sekolah" aria-hidden="true">LO<br>GO</span>
+            @endif
             <div class="ringkas-atas"><strong>{{ $sk['nama'] }}</strong><small>{{ peranEfektif() }} @if (peranEfektif()==='Wali Kelas') · Kelas {{ $sk['kelas'] }} @endif</small></div>
             <button id="buka-setelan" type="button" class="button button-secondary" aria-haspopup="dialog" aria-controls="panel-akun" aria-expanded="false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h7m4 0h7M3 17h12m4 0h2"/><circle cx="12" cy="6" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>Menu akun</button>
@@ -231,15 +260,30 @@
         });
     }
 
-    document.querySelectorAll('form[data-loading-form]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            const submitter = event.submitter;
-            if (!submitter || submitter.disabled) return;
-            form.setAttribute('aria-busy', 'true');
-            submitter.disabled = true;
-            submitter.textContent = 'Menyimpan...';
+    // Jangan menonaktifkan submitter asli: name/value dan formaction harus tetap ikut POST.
+    // Unduhan tidak memakai pengunci (halaman tidak berpindah).
+    const pending = new Map();
+    const resetLoading = () => {
+        pending.forEach(({button, html}, form) => {
+            form.removeAttribute('aria-busy');
+            button.removeAttribute('aria-disabled');
+            button.innerHTML = html;
         });
+        pending.clear();
+    };
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!form.matches('form[data-loading-form]') || event.defaultPrevented) return;
+        if (pending.has(form)) { event.preventDefault(); return; }
+        const button = event.submitter;
+        if (!button || button.disabled || button.tagName !== 'BUTTON') return;
+        pending.set(form, {button, html: button.innerHTML});
+        form.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-disabled', 'true');
+        button.textContent = 'Memproses...';
     });
+    window.addEventListener('pageshow', resetLoading);
+
 })();
 </script>
 </body>

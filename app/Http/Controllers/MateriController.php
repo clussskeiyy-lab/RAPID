@@ -17,7 +17,7 @@ class MateriController extends Controller
         abort_if($r->filled('mapel') && !$cur, 404);
         $agamaList = [];
         if ($cur && $cur['is_agama']) {
-            $terdaftar = DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->whereNotNull('agama')->distinct()->pluck('agama')->all();
+            $terdaftar = DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->whereNotNull('agama')->distinct()->pluck('agama')->all();
             $agamaList = array_values(array_unique(array_filter(array_merge($terdaftar, self::AGAMA))));
         }
         $agama = $agamaList ? ($r->agama ?: $agamaList[0]) : null;

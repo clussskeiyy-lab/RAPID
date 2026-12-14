@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AkunService;
 use App\Services\Penugasan;
+use App\Services\MediaSekolah;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,17 @@ class HomeController extends Controller
         if ($peran === 'Operator Sekolah') return view('dasbor.operator', \App\Services\Dasbor::operator());
         if ($peran === 'Kepala Sekolah') return view('dasbor.kepsek', \App\Services\Dasbor::kepsek() + ['sk' => sekolah()]);
         if ($peran === 'Guru Mapel') {
-            return view('dasbor.pengajar', ['tugas'=>\App\Services\Penugasan::daftarGuru((int)session('akun_id'))]);
+            $bagian = request()->query('bagian','kelas');
+            if (!in_array($bagian,['kelas','input','rekap','profil'],true)) $bagian='kelas';
+            $riwayat = AkunService::pusat()->table('arsip_tugas')->where('sekolah_id',akun()['sekolah_pusat_id'])
+                ->where('guru_id',session('akun_id'))->orderByDesc('id')->get();
+            $aktif = Penugasan::periode(sekolah());
+            $periode = request()->query('periode',$aktif);
+            $periodeList = collect([$aktif])->merge($riwayat->pluck('periode'))->unique()->values();
+            if (!$periodeList->contains($periode)) $periode = $aktif;
+            return view('dasbor.pengajar', ['tugas'=>Penugasan::daftarGuru((int)session('akun_id')),
+                'bagian'=>$bagian,'aktif'=>$aktif,'periode'=>$periode,'periodeList'=>$periodeList,
+                'riwayat'=>$riwayat->firstWhere('periode',$periode)]);
         }
         $data = \App\Services\Dasbor::kelas() + ['sk' => sekolah(), 'lihat' => modeLihat()];
         $id = (int)(session('kelola_akun_id') ?: session('akun_id'));
@@ -42,6 +53,40 @@ class HomeController extends Controller
         ]);
     }
 
+    public function simpanMedia(Request $r)
+    {
+        $op = AkunService::operatorDari((int)session('akun_id'));
+        abort_unless($op && peranEfektif() === AkunService::OPERATOR && !session('kelola_akun_id'), 403);
+        $r->validate([
+            'logo_kabupaten' => 'nullable|file|mimes:png,jpg,jpeg|max:1024',
+            'hapus_logo_kabupaten' => 'nullable|boolean',
+            'logo_sekolah' => 'nullable|file|mimes:png,jpg,jpeg|max:1024',
+            'ttd_kepsek' => 'nullable|file|mimes:png|max:1024',
+            'hapus_logo_sekolah' => 'nullable|boolean', 'hapus_ttd_kepsek' => 'nullable|boolean',
+        ]);
+        $ubah = [];
+        foreach (MediaSekolah::KOLOM as $kolom) {
+            if ($r->hasFile($kolom) && $r->boolean('hapus_'.$kolom)) {
+                throw ValidationException::withMessages([$kolom => 'Pilih salah satu: unggah gambar baru atau hapus gambar lama.']);
+            }
+            if ($r->hasFile($kolom)) $ubah[$kolom] = MediaSekolah::unggah($r->file($kolom), $kolom);
+            elseif ($r->boolean('hapus_'.$kolom)) $ubah[$kolom] = null;
+        }
+        if (!$ubah) return redirect('/profil#media-sekolah')->with('status', 'Tidak ada perubahan gambar.');
+        $id = $op->sekolah_pusat_id;
+        $db = AkunService::pusat();
+        $periode = Penugasan::periode(sekolah());
+        $db->transaction(function () use ($db, $id, $periode, $ubah) {
+            if (array_intersect_key($ubah, array_flip(['logo_sekolah', 'ttd_kepsek'])) && $db->table('finalisasi_rapor')->whereIn('wali_id', $db->table('akun')->where('sekolah_pusat_id', $id)->select('id'))->where('periode', $periode)->whereIn('status', ['diajukan','final'])->exists()) {
+                throw ValidationException::withMessages(['media_sekolah'=>'Logo dan tanda tangan terkunci selama ada rapor yang diajukan/final pada periode ini.']);
+            }
+            $q = $db->table('sekolah_pusat')->where('id', $id);
+            $profil = json_decode($q->value('profil_bersama') ?? '{}', true) ?: [];
+            $q->update(['profil_bersama'=>json_encode(array_replace($profil, $ubah), JSON_THROW_ON_ERROR)]);
+        });
+        return redirect('/profil#media-sekolah')->with('status', 'Identitas gambar sekolah berhasil diperbarui.');
+    }
+
     public function simpanProfil(Request $r)
     {
         $operator = peranEfektif() === AkunService::OPERATOR;
@@ -62,28 +107,23 @@ class HomeController extends Controller
                 $profil['tahun'] = trim((string)($profil['tahun'] ?? sekolah()['tahun'] ?? ''));
                 $periode = Penugasan::periode(sekolah());
                 AkunService::pusat()->transaction(function () use ($periode,$profil,$id,$pusat,$kunci) {
-                    if ($periode !== Penugasan::periode($profil)) {
-                        $db = AkunService::pusat();
-                        $ids = $db->table('akun')->where('sekolah_pusat_id',$id)->pluck('id');
-                        $tabel = $db->table('tugas_mengajar')->whereIn('guru_id',$ids);
-                        foreach ((clone $tabel)->distinct()->pluck('guru_id') as $guru) {
-                            Penugasan::arsip($id,$guru,$periode);
-                        }
-                        $tahunBaru = trim((string)(sekolah()['tahun'] ?? '')) !== trim((string)($profil['tahun'] ?? ''));
-                        foreach ($ids as $akunId) {
-                            \App\Services\PeriodeAkun::pindah($akunId,$periode,Penugasan::periode($profil),$tahunBaru,sekolah());
-                        }
-                        $tabel->delete();
-                    }
+                    if ($periode !== Penugasan::periode($profil)) throw ValidationException::withMessages(['tahun'=>'Gunakan menu Kenaikan kelas & kelulusan untuk membuka periode berikutnya.']);
+                    if (AkunService::pusat()->table('finalisasi_rapor')->whereIn('wali_id',AkunService::pusat()->table('akun')->where('sekolah_pusat_id',$id)->select('id'))->where('periode',$periode)->whereIn('status',['diajukan','final'])->exists()) throw ValidationException::withMessages(['nama'=>'Profil sekolah dikunci selama ada rapor yang diajukan/final pada periode ini.']);
+                    $lama = json_decode((clone $pusat)->where('id', $id)->value('profil_bersama') ?? '{}', true) ?: [];
+                    $profil += array_intersect_key($lama, array_flip(MediaSekolah::KOLOM));
                     $pusat->where('id', $id)->update(['nama'=>trim($profil['nama']), 'kunci'=>$kunci,
                     'profil_bersama'=>json_encode($profil, JSON_THROW_ON_ERROR)]);
                 });
             } else {
-                $lama = sekolah();
-                if (Penugasan::periode($lama) !== Penugasan::periode($profil)) {
-                    $id = (int)session('akun_id');
-                    AkunService::pusat()->transaction(fn () => \App\Services\PeriodeAkun::pindah($id, Penugasan::periode($lama), Penugasan::periode($profil), $lama['tahun'] !== $profil['tahun'], $lama));
-                    \App\Support\AkunDb::pakai($id);
+                $asalProfil = sekolah();
+                $asal = Penugasan::periode($asalProfil);
+                $tujuan = Penugasan::periode($profil);
+                if (!$dikelola && $asal !== $tujuan) {
+                    $idAkun = (int)(session('kelola_akun_id') ?: session('akun_id'));
+                    $tahunBaru = trim((string)($asalProfil['tahun'] ?? '')) !== trim((string)($profil['tahun'] ?? ''));
+                    AkunService::pusat()->transaction(fn()=>\App\Services\PeriodeAkun::pindah($idAkun,$asal,$tujuan,$tahunBaru));
+                    \App\Support\AkunDb::pakai($idAkun);
+                    session(['periode_aktif'=>$tujuan]);
                 }
                 DB::table('sekolah')->where('id', sid())->update($profil);
             }

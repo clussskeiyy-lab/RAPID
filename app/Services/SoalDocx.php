@@ -8,7 +8,7 @@ use ZipArchive;
 
 /**
  * Membuat naskah soal .docx dari templat PKN.docx milik sekolah:
- * kop surat (logo + garis) dan font Arial Narrow dipakai apa adanya,
+ * kop surat dan font Arial Narrow dipertahankan; logo diambil dari profil sekolah,
  * isi di bawah kop dibuat ulang: judul, identitas, soal PG, uraian, kunci jawaban.
  */
 class SoalDocx
@@ -56,6 +56,54 @@ class SoalDocx
         $p->appendChild($r);
     }
 
+    // Dua slot khusus pada templat: kiri kabupaten, kanan sekolah.
+    // Gambar dari profil dipasang dengan rasio aspek asli, tanpa logo contoh.
+    private static function logoKop(ZipArchive $zip, DOMXPath $xp, array $sk): void
+    {
+        $xp->registerNamespace('wp', 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing');
+        $xp->registerNamespace('a', 'http://schemas.openxmlformats.org/drawingml/2006/main');
+        $xp->registerNamespace('pic', 'http://schemas.openxmlformats.org/drawingml/2006/picture');
+        $xp->registerNamespace('r', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships');
+        $rels = new DOMDocument();
+        $rels->loadXML($zip->getFromName('word/_rels/document.xml.rels'));
+        $rx = new DOMXPath($rels);
+        $rx->registerNamespace('p', 'http://schemas.openxmlformats.org/package/2006/relationships');
+        foreach (['logo_kabupaten' => 'rId6', 'logo_sekolah' => 'rId5'] as $kolom => $id) {
+            $anchor = $xp->query('//wp:anchor[.//a:blip[@r:embed="'.$id.'"]]')->item(0);
+            $rel = $rx->query('/p:Relationships/p:Relationship[@Id="'.$id.'"]')->item(0);
+            if (!$anchor || !$rel) throw new \RuntimeException('Slot logo pada templat soal tidak tersedia.');
+            $lama = 'word/'.$rel->getAttribute('Target');
+            $src = MediaSekolah::sumber($sk, $kolom);
+            $bytes = $src ? base64_decode(explode(',', $src, 2)[1], true) : false;
+            $info = $bytes !== false ? @getimagesizefromstring($bytes) : false;
+            if (!$info || !in_array($info['mime'] ?? '', ['image/png', 'image/jpeg'], true) || !$info[0] || !$info[1]) {
+                // Jangan tampilkan placeholder, logo lama, maupun bingkai jika belum diunggah.
+                $run = $anchor->parentNode->parentNode;
+                $run->parentNode->removeChild($run);
+                $rel->parentNode->removeChild($rel);
+                $zip->deleteName($lama);
+                continue;
+            }
+            $ext = $info['mime'] === 'image/png' ? 'png' : 'jpeg';
+            $target = 'media/'.$kolom.'.'.$ext;
+            if ($lama !== 'word/'.$target) $zip->deleteName($lama);
+            $zip->addFromString('word/'.$target, $bytes);
+            $rel->setAttribute('Target', $target);
+            $extent = $xp->query('./wp:extent', $anchor)->item(0);
+            $maxW = (int)$extent->getAttribute('cx'); $maxH = (int)$extent->getAttribute('cy');
+            $scale = min($maxW / $info[0], $maxH / $info[1]);
+            $w = max(1, (int)round($info[0] * $scale)); $h = max(1, (int)round($info[1] * $scale));
+            foreach ([$extent, $xp->query('.//pic:spPr/a:xfrm/a:ext', $anchor)->item(0)] as $e) {
+                $e->setAttribute('cx', (string)$w); $e->setAttribute('cy', (string)$h);
+            }
+            foreach (['H' => ($maxW - $w)/2, 'V' => ($maxH - $h)/2] as $axis => $delta) {
+                $pos = $xp->query('./wp:position'.$axis.'/wp:posOffset', $anchor)->item(0);
+                $pos->nodeValue = (string)((int)$pos->nodeValue + (int)round($delta));
+            }
+        }
+        $zip->addFromString('word/_rels/document.xml.rels', $rels->saveXML());
+    }
+
     /** @param array $d sk, meta (jenis, mapel, kelas, semester, tahun, hari, waktu, opsi), pg[], uraian[], kunci(bool) */
     public static function buat(string $templat, array $d): string
     {
@@ -80,9 +128,11 @@ class SoalDocx
         }
         foreach ($hapus as $n) $body->removeChild($n);
 
+        self::logoKop($zip, $xp, $sk);
+
         $up = fn($t) => mb_strtoupper(trim((string)$t));
-        if (trim((string)($sk['kabupaten'] ?? '')) !== '') self::setText($kop[1], 'PEMERINTAH ' . $up($sk['kab_jenis'] ?? 'Kabupaten') . ' ' . $up($sk['kabupaten']), $xp);
-        if (trim((string)($sk['instansi'] ?? '')) !== '') self::setText($kop[2], $up($sk['instansi']), $xp);
+        self::setText($kop[1], trim((string)($sk['kabupaten'] ?? '')) !== '' ? 'PEMERINTAH ' . $up($sk['kab_jenis'] ?? 'Kabupaten') . ' ' . $up($sk['kabupaten']) : '', $xp);
+        self::setText($kop[2], $up($sk['instansi'] ?? ''), $xp);
         self::setText($kop[3], $up($sk['nama'] ?? ''), $xp);
         $nss = array_filter([trim((string)($sk['nss'] ?? '')) ? 'NSS: ' . $sk['nss'] : '', trim((string)($sk['npsn'] ?? '')) ? 'NPSN: ' . $sk['npsn'] : '']);
         self::setText($kop[4], implode('. ', $nss), $xp);

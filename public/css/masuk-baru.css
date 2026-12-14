@@ -1,0 +1,27 @@
+/* RAPID — halaman Masuk, serasi dengan dasbor (lengkung navy). Struktur & morph lama tidak diubah. */
+.rapid-login .gate-intro { position: relative; overflow: hidden; background: linear-gradient(160deg, #0b2f5f 0%, #092852 55%, #071f42 100%); padding-right: clamp(110px, 9vw, 150px); }
+.rapid-login .gate-intro::after {
+    content: ""; position: absolute; inset: 0 0 0 auto; width: clamp(80px, 7vw, 110px); pointer-events: none;
+    background: url("../img/ui/login-lengkung.svg") right top / 100% 100% no-repeat;
+}
+.rapid-login .gate-intro > * { position: relative; z-index: 1; }
+.rapid-login .rapid-login-brand { box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.rapid-login-links a { transition: transform .2s ease, background .2s ease; }
+.rapid-login-links a:hover { transform: translateY(-2px); background: #e8f1ff; }
+.rapid-login .gate-card .field input, .rapid-login .gate-card .field select { background: #fff; border-color: #aab6c8; transition: border-color .2s ease, box-shadow .2s ease; }
+.rapid-login .gate-card .field input:focus, .rapid-login .gate-card .field select:focus { outline: none; border-color: #245da7; box-shadow: 0 0 0 4px rgba(36, 93, 167, .18); }
+.rapid-login #mulai { min-width: 170px; background: linear-gradient(135deg, #2a66b4, #1f55a0); border-color: #1f55a0; box-shadow: 0 8px 20px rgba(31, 85, 160, .28); transition: transform .2s ease, box-shadow .2s ease; }
+.rapid-login #mulai:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(31, 85, 160, .36); }
+.rapid-login #mulai:active { transform: scale(.985); }
+html[data-theme=dark] .rapid-login .gate-card .field input, html[data-theme=dark] .rapid-login .gate-card .field select { background: #14213a; border-color: #46618c; }
+@media screen and (prefers-reduced-motion: no-preference) {
+    .rapid-login .gate-intro::after { animation: login-sapu .9s cubic-bezier(.2, .8, .2, 1) .15s backwards; }
+    .rapid-login .gate-card .field { animation: login-naik .5s cubic-bezier(.2, .85, .25, 1) backwards; }
+    .rapid-login .gate-card .field:nth-child(2) { animation-delay: .08s; }
+    @keyframes login-sapu { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+    @keyframes login-naik { from { opacity: 0; transform: translateY(12px); } }
+}
+@media (max-width: 760px) {
+    .rapid-login .gate-intro { padding-right: 24px; padding-bottom: 38px; }
+    .rapid-login .gate-intro::after { inset: auto 0 0 0; width: auto; height: 16px; background: linear-gradient(#3f66b0 0 8px, #ace5ff 8px); }
+}

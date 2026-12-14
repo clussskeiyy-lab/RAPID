@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
-use App\Services\ArsipSemester;
+use App\Services\ArsipRapor;
 use App\Services\AkunService;
 use App\Support\AkunDb;
 
@@ -22,14 +22,14 @@ class RaporController extends Controller
                 $sudah[$kel] = true;
                 $anak = [];
                 foreach ($mapel as $x) if (($x['kelompok'] ?? null) === $kel) {
-                    $h = $rekap['hasil'][$s['id']][$x['id']];
+                    $h = $rekap['hasil'][$s['id']][$x['id']] ?? ['na'=>null,'tinggi'=>null,'rendah'=>null];
                     if ($h['na'] !== null) $anak[] = ['mapel' => $x['nama'], 'kktp' => $x['kktp'], 'na' => $h['na'], 'desk' => deskripsi($s, $h, $x['kktp'], $sk)];
                 }
                 if (!$anak) continue;
                 $item[] = ['tipe' => 'grup', 'no' => ++$no, 'mapel' => $kel === 'seni' ? 'Seni (Pilihan)' : 'Muatan Lokal'];
                 foreach ($anak as $k => $a) $item[] = ['tipe' => 'anak', 'huruf' => chr(97 + $k)] + $a;
             } else {
-                $h = $rekap['hasil'][$s['id']][$m['id']];
+                $h = $rekap['hasil'][$s['id']][$m['id']] ?? ['na'=>null,'tinggi'=>null,'rendah'=>null];
                 $item[] = ['tipe' => 'mapel', 'no' => ++$no, 'mapel' => $m['nama'], 'kktp' => $m['kktp'], 'na' => $h['na'], 'desk' => deskripsi($s, $h, $m['kktp'], $sk)];
             }
         }
@@ -38,133 +38,102 @@ class RaporController extends Controller
         return ['s' => $s, 'baris' => $item, 'ekskul' => daftarEkskul($s), 'catatan' => $catatan, 'rank' => $r['rank'] ?? null, 'rata' => $r['rata'] ?? null];
     }
 
-    private function tampil(array $siswa, $judul)
+    private function konteks(bool $operator = false, bool $arsip = false): array
     {
-        abort_unless($siswa, 404, 'Tidak ada rapor untuk dicetak.');
-        $sk = sekolah(); $rekap = rekapKelas(); $mapel = $rekap['mapel'];
+        $id = ArsipRapor::akun();
+        $akunWali = collect();
+        if ($operator) {
+            $op = AkunService::operatorDari((int)session('akun_id'));
+            abort_unless($op, 403);
+            $akunWali = AkunService::pusat()->table('akun')->where('sekolah_pusat_id',$op->sekolah_pusat_id)
+                ->where('peran','Wali Kelas')->orderBy('nama')->get(['id','nama']);
+            $id = (int)request()->query('wali', $akunWali->first()->id ?? 0);
+            if (!$id) return ['operator'=>true,'akunWali'=>$akunWali,'wali'=>0,'periodeList'=>[],'periode'=>'','kelas'=>6,'historis'=>false,'status'=>'arsip'];
+            abort_unless($akunWali->contains(fn($a)=>(int)$a->id === $id) && AkunDb::ada($id),404);
+            AkunDb::pakai($id);
+        }
+        $list = ArsipRapor::daftar($id);
+        $periode = request()->query('periode', array_key_first($list));
+        abort_unless(is_string($periode) && isset($list[$periode]),404,'Periode belum tersimpan.');
+        ArsipRapor::buka($id,$list,$periode);
+        $kelas = ($arsip || $operator) ? request()->query('kelas',$operator ? 6 : kls()) : kls();
+        abort_unless(is_scalar($kelas) && in_array((string)$kelas,['1','2','3','4','5','6'],true),422);
+        request()->attributes->set('kelas_tugas',(int)$kelas);
+        $historis = !$list[$periode]['aktif'];
+        $status = request()->query('status_siswa',$arsip && !$historis ? 'arsip' : 'semua');
+        if (!in_array($status,['semua','aktif','nonaktif','lulus','arsip'],true)) $status='semua';
+        return ['operator'=>$operator,'akunWali'=>$akunWali,'wali'=>$id,'periodeList'=>$list,'periode'=>$periode,'kelas'=>(int)$kelas,'historis'=>$historis,'status'=>$status];
+    }
+
+    private function daftarSiswa(array $ctx): array
+    {
+        if (!$ctx['wali']) return [];
+        $q = $this->siswaKelas();
+        if ($ctx['status'] === 'arsip') $q->whereIn('status_siswa',['nonaktif','lulus']);
+        elseif ($ctx['status'] !== 'semua') $q->where('status_siswa',$ctx['status']);
+        return arr($q->orderBy('nama')->get());
+    }
+
+    private function tampil(array $siswa, string $judul, array $ctx)
+    {
+        $ctx['final']=\App\Services\AlurRapor::status($ctx['wali'],$ctx['kelas'],$ctx['periode'])==='final';
+        $ctx['cover']=request()->boolean('cover');
+        $sk = sekolah(); $rekap = rekapKelas(true); $mapel = $rekap['mapel'];
         $pakets = array_map(fn($s) => $this->paket($s, $sk, $mapel, $rekap), $siswa);
-        return view('rapor', ['pakets' => $pakets, 'sk' => $sk, 'judul' => $judul]);
+        return view('rapor', ['pakets'=>$pakets,'sk'=>$sk,'judul'=>$judul,'ctx'=>$ctx]);
     }
 
     public function index()
     {
-        $this->bukaPeriode();
-        $q = $this->siswaKelas();
-        $status = request()->query('status_siswa');
-        if (in_array($status, ['aktif','nonaktif','lulus'], true)) $q->where('status_siswa', $status);
-        return view('rapor_pilih', ['siswa' => arr($q->orderBy('nama')->get())]);
+        $ctx = $this->konteks(false,request()->boolean('arsip'));
+        return view('rapor_pilih',['ctx'=>$ctx,'siswa'=>$this->daftarSiswa($ctx),'arsip'=>false]);
     }
 
-    public function show($id)
+    public function arsip()
     {
-        $this->bukaPeriode();
-        $s = $this->siswaKelas()->where('id', $id)->first();
-        abort_unless($s, 404);
-        return $this->tampil([$s], 'Rapor siswa');
-    }
-
-    public function semua()
-    {
-        $this->bukaPeriode();
-        $q = $this->siswaKelas();
-        $status = request()->query('status_siswa');
-        if (in_array($status, ['aktif','nonaktif','lulus'], true)) $q->where('status_siswa', $status);
-        return $this->tampil($q->orderBy('nama')->get()->all(), 'Rapor seluruh siswa');
-    }
-
-    // Akses tingkat lain hanya untuk tampilan arsip; tidak mengubah kelas aktif sesi.
-    private function bukaPeriode(): void
-    {
-        ArsipSemester::buka();
-        if (request()->attributes->has('arsip_periode') || request()->boolean('dari_arsip')) {
-            $kelas = request()->query('kelas', kls());
-            abort_unless(is_scalar($kelas) && in_array((string)$kelas, ['1','2','3','4','5','6'], true), 422);
-            request()->attributes->set('kelas_tugas', (int)$kelas);
-        }
-    }
-
-    public function pilihan()
-    {
-        $this->bukaPeriode();
-        $v = request()->validate(['siswa'=>'required|array|min:1|max:1000','siswa.*'=>'required|integer|min:1|distinct']);
-        $ids = $v['siswa'];
-        $siswa = $this->siswaKelas()->whereIn('id', $ids)->orderBy('nama')->get()->all();
-        abort_unless(count($siswa) === count($ids), 404, 'Ada siswa di luar kelas atau periode yang dipilih.');
-        return $this->tampil($siswa, 'Rapor pilihan');
-    }
-
-    public function arsipSiswa()
-    {
-        $this->bukaPeriode();
-        return $this->daftarArsip(false, collect(), null);
-    }
-
-    private function akunArsipOperator(): array
-    {
-        $op = AkunService::operatorDari((int)session('akun_id'));
-        abort_unless($op, 403);
-        $akun = AkunService::pusat()->table('akun')->where('sekolah_pusat_id', $op->sekolah_pusat_id)
-            ->where('peran', 'Wali Kelas')->orderBy('nama')->get(['id','nama']);
-        $id = request()->query('akun', $akun->first()->id ?? null);
-        if ($id === null) return [$akun, null];
-        abort_unless(is_scalar($id) && ctype_digit((string)$id) && $akun->contains(fn($a) => (int)$a->id === (int)$id), 404);
-        return [$akun, (int)$id];
-    }
-
-    private function bukaArsipOperator(int $id): void
-    {
-        // Akun telah divalidasi terhadap sekolah operator; tidak mengubah sesi kelola.
-        abort_unless(AkunDb::ada($id), 404, 'Database wali kelas tidak tersedia.');
-        $c = AkunDb::sambung($id, 'arsip_operator');
-        DB::setDefaultConnection('arsip_operator');
-        request()->attributes->set('sekolah_tugas', (int)$c->table('sekolah')->orderBy('id')->value('id'));
-        ArsipSemester::buka($id);
-        $kelas = request()->query('kelas', 6);
-        abort_unless(is_scalar($kelas) && in_array((string)$kelas, ['1','2','3','4','5','6'], true), 422);
-        request()->attributes->set('kelas_tugas', (int)$kelas);
-        request()->attributes->set('arsip_operator', $id);
+        $ctx = $this->konteks(false,true);
+        return view('rapor_pilih',['ctx'=>$ctx,'siswa'=>$this->daftarSiswa($ctx),'arsip'=>true]);
     }
 
     public function arsipOperator()
     {
-        [$akun, $id] = $this->akunArsipOperator();
-        if ($id !== null) $this->bukaArsipOperator($id);
-        return $this->daftarArsip(true, $akun, $id);
+        $ctx = $this->konteks(true,true);
+        return view('rapor_pilih',['ctx'=>$ctx,'siswa'=>$this->daftarSiswa($ctx),'arsip'=>true]);
     }
 
-    public function raporArsipOperator($id)
+    public function preview()
     {
-        [, $wali] = $this->akunArsipOperator();
-        abort_unless($wali !== null, 404);
-        $this->bukaArsipOperator($wali);
-        $s = $this->siswaKelas()->where('id', $id)->first();
-        abort_unless($s, 404);
-        return $this->tampil([$s], 'Rapor arsip siswa');
+        return $this->pilihan(false);
     }
 
-    private function daftarArsip(bool $operator, $akun, ?int $wali)
+    public function previewOperator()
     {
-        $status = request()->query('status_siswa', 'arsip');
-        if (!in_array($status, ['arsip','lulus','nonaktif','semua'], true)) $status = 'arsip';
-        $siswa = [];
-        if (!$operator || $wali !== null) {
-            $q = $this->siswaKelas();
-            if ($status === 'arsip') $q->whereIn('status_siswa', ['nonaktif','lulus']);
-            elseif ($status !== 'semua') $q->where('status_siswa', $status);
-            $cari = request()->query('cari');
-            if (is_string($cari) && trim($cari) !== '') {
-                $cari = '%'.trim($cari).'%';
-                $q->where(fn($w) => $w->where('nama','like',$cari)->orWhere('nis','like',$cari)->orWhere('nisn','like',$cari));
-            }
-            $siswa = arr($q->orderBy('nama')->get());
-        }
-        return view('siswa.arsip', compact('operator','akun','wali','status','siswa'));
+        return $this->pilihan(true);
     }
+
+    private function pilihan(bool $operator)
+    {
+        $ctx = $this->konteks($operator,$operator || request()->boolean('arsip'));
+        $data = request()->validate(['siswa'=>'required|array|min:1|max:500','siswa.*'=>'integer|min:1|distinct']);
+        $siswa = $this->siswaKelas()->whereIn('id',$data['siswa'])->orderBy('nama')->get()->all();
+        abort_unless(count($siswa)===count($data['siswa']),404,'Siswa tidak ditemukan di kelas dan periode tersebut.');
+        return $this->tampil($siswa,'Pratinjau rapor pilihan',$ctx);
+    }
+
+    public function show($id)
+    {
+        $ctx = $this->konteks(false,request()->boolean('arsip'));
+        $s = $this->siswaKelas()->where('id',$id)->first();
+        abort_unless($s,404);
+        return $this->tampil([$s],'Rapor siswa',$ctx);
+    }
+
+    public function semua() { return $this->index(); }
 
     public function leger()
     {
-        ArsipSemester::buka();
-        $rekap = rekapKelas();
+        $ctx = $this->konteks();
+        $rekap = rekapKelas($ctx['historis']);
         $mapel = $rekap['mapel']; $rows = $rekap['rows'];
         $jenis = request('jenis');
         if (in_array($jenis,['seni','agama'],true)) {
@@ -180,7 +149,7 @@ class RaporController extends Controller
             unset($r);
         }
         usort($rows, fn($a, $b) => ($a['rank'] ?? 999) <=> ($b['rank'] ?? 999) ?: strcmp($a['nama'], $b['nama']));
-        return view('leger', ['mapel' => $mapel, 'rows' => $rows]);
+        return view('leger', ['mapel' => $mapel, 'rows' => $rows, 'ctx'=>$ctx]);
     }
 
     // Piagam penghargaan untuk SEMUA peringkat di leger (latar: sertifikat berwarna).

@@ -1,12 +1,7 @@
 @extends('layout')
 @section('title', 'Dasbor Operator | RAPID')
 @section('content')
-<div class="page-heading">
-    <div>
-        <span class="badge-peran">Operator Sekolah</span>
-        <h1>Administrasi sekolah</h1><p>{{ $sekolah->nama }}</p>
-    </div>
-</div>
+@include('partials.banner-peran', ['bannerJenis'=>'operator','bannerLencana'=>'Operator Sekolah','bannerJudul'=>'Administrasi sekolah','bannerSub'=>$sekolah->nama])
 <nav class="kelas-actions" aria-label="Administrasi sekolah">
     <a class="utama" href="{{ url('/operator/tugas') }}"><strong>Bagi tugas mengajar</strong><small>Tentukan akses kelas dan mapel guru</small></a>
     <a href="{{ url('/operator/tugas').'#mapel' }}"><strong>Mata pelajaran</strong><small>Atur daftar mapel tiap kelas</small></a>

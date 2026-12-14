@@ -12,27 +12,26 @@
 @endphp
 <div class="page-heading no-print">
     <div>
-        <h1>{{ $judul }}</h1>
-        <p>Kelas {{ $sk['kelas'] }} · {{ $sk['tahun'] }} · Semester {{ $sk['semester'] == 2 ? 'Genap' : 'Ganjil' }}.</p>
+        <h1>{{ $ctx['cover'] ? 'Cetak ulang cover dan identitas' : $judul }}</h1>
+        <p>Sampul dan identitas lengkap hanya untuk kelas 1 semester ganjil. Semester lainnya mencetak nilai, catatan dan keputusan.</p>
     </div>
     <div class="print-actions">
-        <a class="button button-secondary" href="{{ url('/rapor').'?'.http_build_query(['periode'=>request()->attributes->get('pilih_periode')]) }}">Pilih siswa</a>
-        @if (count($pakets) === 1 && !request()->attributes->has('arsip_periode'))<a class="button button-secondary" href="{{ url('/sertifikat/'.$pakets[0]['s']['id']) }}">Piagam siswa</a>@endif
+        <a class="button button-secondary" href="{{ url($ctx['operator'] ? '/operator/arsip-siswa' : (request()->boolean('arsip') ? '/siswa/arsip' : '/rapor')).'?'.http_build_query(['periode'=>$ctx['periode'],'kelas'=>$ctx['kelas'],'wali'=>$ctx['wali']]) }}">Kembali ke pilihan</a>
         <button class="button button-primary" type="button" onclick="window.print()">Cetak {{ count($pakets) > 1 ? count($pakets) . ' rapor' : 'rapor' }}</button>
     </div>
 </div>
 
 @php
-    $slug = \Illuminate\Support\Str::slug($sk['nama']);
-    $ttdKepsek = file_exists(public_path('img/ttd/' . $slug . '.png')) ? asset('img/ttd/' . $slug . '.png') : null;
+    $logoCetak = \App\Services\MediaSekolah::sumber($sk, 'logo_sekolah');
+    $ttdKepsek = $ctx['final'] ? \App\Services\MediaSekolah::sumber($sk, 'ttd_kepsek') : null;
     $nipKepsek = $sk['nip_kepsek'] ? 'NIP. ' . $sk['nip_kepsek'] : '';
     $nipGuru = $sk['nip_guru'] ? 'NIP. ' . $sk['nip_guru'] : '';
 @endphp
 
 @foreach ($pakets as $pk)
-@php $s = $pk['s']; $nisnis = ($s['nisn'] ?: '—') . ' / ' . ($s['nis'] ?: '—'); @endphp
+@php $s = $pk['s']; $nisnis = ($s['nisn'] ?: '') . ' / ' . ($s['nis'] ?: ''); @endphp
 
-@if ((int)$sk['tingkat'] === 1 && (int)$sk['semester'] === 1)
+@if ($ctx['cover'] || ((int)$sk['tingkat'] === 1 && (int)$sk['semester'] === 1))
 {{-- 1. Sampul --}}
 <section class="rapor kertas xl xl-sampul">
     <img src="{{ asset('img/tut-wuri.png') }}" alt="Tut Wuri Handayani" class="xl-logo">
@@ -48,11 +47,11 @@
 
 {{-- 2. Identitas sekolah --}}
 <section class="rapor kertas xl">
-    <div class="xl-judul"><div>RAPOR</div><div class="renggang">PESERTA DIDIK</div><div>SEKOLAH DASAR</div><div>(SD)</div></div>
+    <div class="xl-judul rapid-print-title">@if($logoCetak)<img src="{{ $logoCetak }}" alt="Logo sekolah" class="rapid-print-logo">@endif<div>RAPOR</div><div class="renggang">PESERTA DIDIK</div><div>SEKOLAH DASAR</div><div>(SD)</div></div>
     <table class="xl-sekolah">
         <tbody>
             <tr><th>Nama Sekolah</th><td>: {{ mb_strtoupper($sk['nama']) }}</td></tr>
-            <tr><th>NISN/NIS/NSS</th><td>: {{ $sk['nss'] ?? '' }}</td></tr>
+            <tr><th>NSS</th><td>: {{ $sk['nss'] ?? '' }}</td></tr>
             <tr><th>NPSN</th><td>: {{ $sk['npsn'] ?? '' }}</td></tr>
             <tr><th>Alamat Sekolah</th><td>: {{ mb_strtoupper($sk['alamat'] ?? '') }}</td></tr>
             <tr><th></th><td class="garis"><u>Kode Pos. {{ $sk['kode_pos'] ?? '' }}</u> &nbsp;&nbsp; Telp. {{ $sk['telp'] ?? '' }}</td></tr>
@@ -70,7 +69,7 @@
 @php
     $ttl = trim(($s['tempat_lahir'] ?? '') . (($s['tempat_lahir'] ?? '') && ($s['tgl_lahir'] ?? '') ? ', ' : '') . hariBulan($s['tgl_lahir'] ?? ''));
     $idn = [
-        ['Nama Peserta Didik', $s['nama']], ['NIS', $s['nis'] ?: '—'], ['NISN', $s['nisn'] ?: '—'], ['Tempat, Tanggal Lahir', $ttl],
+        ['Nama Peserta Didik', $s['nama']], ['NISN/NIS', $nisnis], ['Tempat, Tanggal Lahir', $ttl],
         ['Jenis Kelamin', ($s['jk'] ?? '') === 'P' ? 'Perempuan' : 'Laki-laki'], ['Agama', $s['agama'] ?? ''],
         ['Pendidikan Sebelumnya', $s['pendidikan_sebelumnya'] ?? ''], ['Alamat Peserta Didik', $s['alamat'] ?? ''],
         ['Nama Orang Tua', null], ['Ayah', $s['ayah'] ?? ''], ['Ibu', $s['ibu'] ?? ''],
@@ -104,16 +103,18 @@
 </section>
 
 @endif
+@unless($ctx['cover'])
 {{-- 4. Rapor dan profil peserta didik --}}
 <section class="rapor kertas xl xl-rapor">
-    <h2 class="xl-judul-rapor">RAPOR DAN PROFIL PESERTA DIDIK</h2>
+    <h2 class="xl-judul-rapor rapid-print-title">@if($logoCetak)<img src="{{ $logoCetak }}" alt="Logo sekolah" class="rapid-print-logo">@endif RAPOR DAN PROFIL PESERTA DIDIK</h2>
+    @unless($ctx['final'])<p style="text-align:center;font-weight:700;letter-spacing:.08em">DRAF / SALINAN BELUM TERVERIFIKASI</p>@endunless
     <table class="xl-kepala">
         <tbody>
             <tr><td>Nama Peserta Didik</td><td class="t">:</td><td>{{ mb_strtoupper($s['nama']) }}</td><td>Kelas</td><td class="t">:</td><td>{{ $sk['kelas'] }}</td></tr>
-            <tr><td>NIS</td><td class="t">:</td><td>{{ $s['nis'] ?: '—' }}</td><td>Fase</td><td class="t">:</td><td>{{ fase($sk['tingkat']) }}</td></tr>
-            <tr><td>NISN</td><td class="t">:</td><td>{{ $s['nisn'] ?: '—' }}</td><td>NPSN</td><td class="t">:</td><td>{{ $sk['npsn'] ?: '—' }}</td></tr>
+            <tr><td>NIS / NISN</td><td class="t">:</td><td>{{ $s['nis'] ?: '—' }} / {{ $s['nisn'] ?: '—' }}</td><td>Fase</td><td class="t">:</td><td>{{ fase($sk['tingkat']) }}</td></tr>
             <tr><td>Nama Sekolah</td><td class="t">:</td><td>{{ $sk['nama'] }}</td><td>Semester</td><td class="t">:</td><td>{{ $sk['semester'] == 2 ? 'II' : 'I' }}</td></tr>
-            <tr><td>Alamat Sekolah</td><td class="t">:</td><td>{{ $sk['alamat'] }}</td><td>Tahun Pelajaran</td><td class="t">:</td><td>{{ $sk['tahun'] }}</td></tr>
+            <tr><td>Alamat Sekolah</td><td class="t">:</td><td>{{ $sk['alamat'] ?? '' }}</td><td>Tahun Pelajaran</td><td class="t">:</td><td>{{ $sk['tahun'] }}</td></tr>
+            <tr><td>NPSN</td><td class="t">:</td><td>{{ $sk['npsn'] ?? '' }}</td><td>Rombel</td><td class="t">:</td><td>{{ $sk['rombel'] ?? '' }}</td></tr>
         </tbody>
     </table>
 
@@ -195,5 +196,6 @@
             <strong><u>{{ $sk['kepsek'] ?: $titik }}</u></strong><br>{{ $nipKepsek }}</div>
     </div>
 </section>
+@endunless
 @endforeach
 @endsection

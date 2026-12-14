@@ -10,8 +10,8 @@ class Dasbor
     /** Ringkasan satu kelas pada database yang sedang aktif (sid() dan kls()). */
     public static function kelas(): array
     {
-        $rekap = rekapKelas(true); $mapel = $rekap['mapel']; $rows = $rekap['rows'];
-        $siswa = []; foreach (arr(DB::table('siswa')->where('status_siswa', 'aktif')->where('sekolah_id', sid())->where('kelas', kls())->get()) as $s) $siswa[$s['id']] = $s;
+        $rekap = rekapKelas(false,true); $mapel = $rekap['mapel']; $rows = $rekap['rows'];
+        $siswa = []; foreach (arr(DB::table('siswa')->where('sekolah_id', sid())->where('kelas', kls())->where('status_siswa','aktif')->get()) as $s) $siswa[$s['id']] = $s;
         $n = count($rows); $jm = count($mapel);
 
         $terisi = 0; $jumlahRata = 0; $nRata = 0; $perhatian = []; $lengkap = 0; $catatan = 0; $keputusan = 0;
